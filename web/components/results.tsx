@@ -24,6 +24,8 @@ const SCENARIO: Record<string, string> = {
   oil_spike: "Oil price spike", tech_derating: "Tech de-rating", liquidity_crunch: "Liquidity crunch", quant_degrossing: "Quant degrossing",
 };
 const scenarioName = (s: unknown) => SCENARIO[String(s)] ?? pretty(s);
+// Alert text from the models names scenarios by key; show the readable name instead.
+const readable = (m: string) => m.replace(/\b[a-z0-9]+(?:_[a-z0-9]+)+\b/g, (k) => SCENARIO[k] ?? k);
 
 const INDUSTRY: Record<string, string> = {
   BusEq: "Tech & business equipment", Money: "Financials", Enrgy: "Energy", Hlth: "Health care", Utils: "Utilities",
@@ -154,7 +156,7 @@ function Alerts({ alerts }: { alerts: RunResult["alerts"] }) {
         {shown.map((a, i) => (
           <div key={i} className="flex items-start gap-2 text-sm">
             {a.severity === "info" ? <Info className="text-muted-foreground mt-0.5 size-4 shrink-0" /> : <AlertTriangle className={cn("mt-0.5 size-4 shrink-0", a.severity === "breach" ? "text-loss" : "text-amber-500")} />}
-            <span><span className="text-muted-foreground">{a.model}:</span> {a.message}</span>
+            <span><span className="text-muted-foreground">{a.model}:</span> {readable(a.message)}</span>
           </div>
         ))}
         {sorted.length > shown.length || all ? (
