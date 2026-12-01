@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "cd web && npm ci",
+  "buildCommand": "cd web && npm run build",
+  "outputDirectory": "web/out",
+  "functions": {
+    "api/**/*.py": {
+      "maxDuration": 60,
+      "memory": 1769,
+      "includeFiles": "src/riskmodels/**",
+      "excludeFiles": "{web/**,tests/**,**/__pycache__/**}"
+    }
+  }
+}

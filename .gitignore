@@ -6,3 +6,6 @@ __pycache__/
 build/
 dist/
 data/
+
+# Package data shipped with the code
+!src/riskmodels/stress/data/

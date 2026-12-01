@@ -1,0 +1,4 @@
+# Python functions in api/ (the web app). The riskmodels package itself is loaded from src/.
+numpy>=1.24
+pandas>=2.0
+pg8000>=1.31
