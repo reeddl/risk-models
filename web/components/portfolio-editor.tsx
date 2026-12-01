@@ -154,10 +154,10 @@ export function PortfolioEditor({
           </p>
         )}
         <div className="text-muted-foreground hidden grid-cols-[minmax(0,1fr)_auto_9rem_2rem] gap-2 px-1 text-xs sm:grid">
-          <span>Ticker</span><span className="w-[6.5rem]">Size in</span><span>Amount (negative = short)</span><span />
+          <span>Ticker</span><span className="w-[6.5rem]">Size in</span><span>Amount (− = short)</span><span />
         </div>
         {positions.map((p, i) => (
-          <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_2rem] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_9rem_2rem]">
+          <div key={p.id} className="grid grid-cols-[minmax(0,1fr)_2rem] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_7.5rem_2rem]">
             <TickerCombobox
               value={p.ticker}
               name={p.name}

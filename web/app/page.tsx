@@ -88,7 +88,7 @@ export default function Page() {
         )}
       </header>
 
-      <div className={cn("grid gap-6", started && "lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]")}>
+      <div className={cn("grid gap-6", started && "lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]")}>
         <Card className={cn("h-fit", !started && "mx-auto w-full max-w-3xl")}>
           <CardContent className="space-y-4">
             <PortfolioEditor positions={positions} setPositions={setPositions} nav={nav} setNav={setNav} name={name} setName={setName} />

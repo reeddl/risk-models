@@ -16,6 +16,15 @@ const pretty = (s: unknown) =>
     .replace(/_/g, " ")
     .replace(/\b(\w)/, (c) => c.toUpperCase());
 
+const SCENARIO: Record<string, string> = {
+  black_monday_1987: "Black Monday 1987", ltcm_russia_1998: "LTCM and Russia 1998", dotcom_unwind_2000: "Dot-com unwind 2000-02",
+  quant_quake_2007: "Quant quake 2007", gfc_lehman_2008: "Lehman and the 2008 crisis", momentum_crash_2009: "Momentum crash 2009",
+  covid_crash_2020: "Covid crash 2020", rate_shock_2022: "Rate shock 2022", equity_crash_20: "Equity crash of 20%",
+  rates_up_100bp: "Rates up 100bp", momentum_reversal: "Momentum reversal", credit_recession: "Credit recession",
+  oil_spike: "Oil price spike", tech_derating: "Tech de-rating", liquidity_crunch: "Liquidity crunch", quant_degrossing: "Quant degrossing",
+};
+const scenarioName = (s: unknown) => SCENARIO[String(s)] ?? pretty(s);
+
 const INDUSTRY: Record<string, string> = {
   BusEq: "Tech & business equipment", Money: "Financials", Enrgy: "Energy", Hlth: "Health care", Utils: "Utilities",
   Shops: "Retail & services", NoDur: "Consumer staples", Manuf: "Industrials", Chems: "Chemicals & materials",
@@ -177,7 +186,7 @@ export function Results({ r }: { r: RunResult }) {
           sub={varUse != null ? `${pct(varUse, 0)} of the 2% limit` : `${money((n(s.parametric_var_1d) ?? 0) * r.nav)}`}
           tone={varUse != null && varUse >= 1 ? "loss" : varUse != null && varUse >= 0.7 ? "warn" : undefined}
         />
-        <Kpi label="Worst stress" value={pct(n(s.worst_stress_pnl))} sub={pretty(s.worst_stress)} tone={(n(s.worst_stress_pnl) ?? 0) < -0.2 ? "loss" : undefined} />
+        <Kpi label="Worst stress" value={pct(n(s.worst_stress_pnl))} sub={scenarioName(s.worst_stress)} tone={(n(s.worst_stress_pnl) ?? 0) < -0.2 ? "loss" : undefined} />
         <Kpi
           label="Out in 5 days"
           value={pct(n(s.liquidatable_5d), 0)}
@@ -292,7 +301,7 @@ export function Results({ r }: { r: RunResult }) {
               cols={[
                 { key: "scenario", label: "Scenario", render: (x) => (
                   <div className="max-w-xs">
-                    <div className="font-medium">{pretty(x.scenario)}</div>
+                    <div className="font-medium">{scenarioName(x.scenario)}</div>
                     <div className="text-muted-foreground truncate text-xs" title={String(x.description ?? "")}>{String(x.description ?? "")}</div>
                   </div>
                 ) },
