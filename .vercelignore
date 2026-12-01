@@ -1,0 +1,4 @@
+# The Vercel functions install from requirements.txt (numpy, pandas, pg8000) and import
+# riskmodels straight from src/. Hiding pyproject.toml stops Vercel installing from it instead.
+pyproject.toml
+tests/
