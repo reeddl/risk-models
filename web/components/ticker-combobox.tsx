@@ -84,7 +84,7 @@ export function TickerCombobox({
                   <CommandItem key={t.symbol} value={t.symbol} onSelect={() => pick(t)}>
                     <span className="w-16 font-semibold">{t.symbol}</span>
                     <span className="truncate">{t.name}</span>
-                    <span className="text-muted-foreground ml-auto text-xs">{t.sector || t.type}</span>
+                    <span className="text-muted-foreground ml-auto text-right text-xs whitespace-nowrap">{t.sector || t.type}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>

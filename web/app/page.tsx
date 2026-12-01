@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { PortfolioEditor, newRow } from "@/components/portfolio-editor";
 import { Results } from "@/components/results";
 import { SineWaves } from "@/components/sine-waves";
+import { VisualBoundary } from "@/components/visual-boundary";
 import { runModels, toPayload } from "@/lib/api";
 import type { Position, RunResult } from "@/lib/types";
 import { TICKERS } from "@/lib/tickers";
@@ -106,8 +107,8 @@ export default function Page() {
 
         {started && (
           <section className="relative min-h-[22rem] overflow-hidden rounded-xl border">
-            <SineWaves energy={energy} className="absolute inset-0 h-full w-full" />
-            <ConvexitySurface energy={energy} curvature={curvature} className="absolute inset-0 opacity-90" />
+            <VisualBoundary><SineWaves energy={energy} className="absolute inset-0 h-full w-full" /></VisualBoundary>
+            <VisualBoundary><ConvexitySurface energy={energy} curvature={curvature} className="absolute inset-0 opacity-90" /></VisualBoundary>
             <div className="relative flex h-full min-h-[22rem] flex-col justify-end p-5">
               {phase === "running" && (
                 <div className="bg-background/70 w-fit rounded-lg px-3 py-2 text-sm backdrop-blur">
