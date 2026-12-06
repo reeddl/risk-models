@@ -1,0 +1,558 @@
+{
+  "version": 1,
+  "note": "Historical market shocks are rounded S&P 500 moves (basis index); every other shock is a judgment until calibrated.",
+  "scenarios": [
+    {
+      "name": "black_monday_1987",
+      "kind": "historical",
+      "shocks": {
+        "market": -0.28,
+        "beta": -0.04,
+        "size": 0.01,
+        "liquidity": -0.02,
+        "residual_volatility": -0.02
+      },
+      "horizon_days": 4,
+      "description": "October 1987 crash, ending with the 20% one-day fall on Oct 19.",
+      "window": [
+        "1987-10-13",
+        "1987-10-19"
+      ],
+      "basis": {
+        "market": "index",
+        "beta": "judgment",
+        "size": "judgment",
+        "liquidity": "judgment",
+        "residual_volatility": "judgment"
+      },
+      "source": "S&P 500 about -28% from Oct 13 to Oct 19 1987; high-beta and illiquid names fell most (Brady Report).",
+      "vol_multiplier": 4.0,
+      "volume_multiplier": 0.6,
+      "spread_multiplier": 4.0,
+      "key": false,
+      "tags": [
+        "crash",
+        "liquidity"
+      ]
+    },
+    {
+      "name": "ltcm_russia_1998",
+      "kind": "historical",
+      "shocks": {
+        "market": -0.19,
+        "size": 0.03,
+        "value": -0.03,
+        "momentum": 0.02,
+        "liquidity": -0.03,
+        "industry:Money": -0.08,
+        "leverage": -0.02
+      },
+      "horizon_days": 31,
+      "description": "Russian default and the LTCM unwind.",
+      "window": [
+        "1998-07-17",
+        "1998-08-31"
+      ],
+      "basis": {
+        "market": "index",
+        "size": "judgment",
+        "value": "judgment",
+        "momentum": "judgment",
+        "liquidity": "judgment",
+        "industry:Money": "judgment",
+        "leverage": "judgment"
+      },
+      "source": "S&P 500 about -19% Jul 17 to Aug 31 1998; flight to large, liquid names; financials hit hardest (Lowenstein 2000).",
+      "vol_multiplier": 2.5,
+      "volume_multiplier": 0.6,
+      "spread_multiplier": 2.5,
+      "key": false,
+      "tags": [
+        "crash",
+        "credit",
+        "liquidity"
+      ]
+    },
+    {
+      "name": "dotcom_unwind_2000",
+      "kind": "historical",
+      "shocks": {
+        "market": -0.49,
+        "value": 0.2,
+        "growth": -0.15,
+        "quality": 0.08,
+        "residual_volatility": -0.15,
+        "industry:BusEq": -0.4,
+        "industry:Utils": 0.1,
+        "industry:NoDur": 0.15
+      },
+      "horizon_days": 640,
+      "description": "Technology bubble deflation, March 2000 to October 2002.",
+      "window": [
+        "2000-03-24",
+        "2002-10-09"
+      ],
+      "basis": {
+        "market": "index",
+        "value": "judgment",
+        "growth": "judgment",
+        "quality": "judgment",
+        "residual_volatility": "judgment",
+        "industry:BusEq": "judgment",
+        "industry:Utils": "judgment",
+        "industry:NoDur": "judgment"
+      },
+      "source": "S&P 500 about -49% Mar 24 2000 to Oct 9 2002; value beat growth and tech led the fall (Fama-French HML; Nasdaq -78%).",
+      "vol_multiplier": 1.5,
+      "volume_multiplier": 0.8,
+      "spread_multiplier": 1.5,
+      "key": false,
+      "tags": [
+        "crash",
+        "tech"
+      ]
+    },
+    {
+      "name": "quant_quake_2007",
+      "kind": "historical",
+      "shocks": {
+        "market": -0.01,
+        "momentum": -0.06,
+        "value": -0.05,
+        "quality": -0.03,
+        "size": 0.02,
+        "liquidity": -0.02
+      },
+      "horizon_days": 4,
+      "description": "August 2007 quant equity deleveraging: crowded factor bets unwound with little index move.",
+      "window": [
+        "2007-08-06",
+        "2007-08-09"
+      ],
+      "basis": {
+        "market": "index",
+        "momentum": "judgment",
+        "value": "judgment",
+        "quality": "judgment",
+        "size": "judgment",
+        "liquidity": "judgment"
+      },
+      "source": "S&P 500 about -1% Aug 6 to Aug 9 2007; long/short quant books lost on value, momentum and quality legs (Khandani and Lo 2007).",
+      "vol_multiplier": 2.0,
+      "volume_multiplier": 0.7,
+      "spread_multiplier": 2.0,
+      "key": true,
+      "tags": [
+        "quant",
+        "deleveraging"
+      ]
+    },
+    {
+      "name": "gfc_lehman_2008",
+      "kind": "historical",
+      "shocks": {
+        "market": -0.28,
+        "beta": -0.05,
+        "leverage": -0.06,
+        "liquidity": -0.03,
+        "residual_volatility": -0.04,
+        "quality": 0.03,
+        "industry:Money": -0.15
+      },
+      "horizon_days": 20,
+      "description": "Lehman failure through the October 2008 panic.",
+      "window": [
+        "2008-09-12",
+        "2008-10-10"
+      ],
+      "basis": {
+        "market": "index",
+        "beta": "judgment",
+        "leverage": "judgment",
+        "liquidity": "judgment",
+        "residual_volatility": "judgment",
+        "quality": "judgment",
+        "industry:Money": "judgment"
+      },
+      "source": "S&P 500 about -28% Sep 12 to Oct 10 2008; levered names and financials fell most; short-sale ban on financials.",
+      "vol_multiplier": 3.0,
+      "volume_multiplier": 0.5,
+      "spread_multiplier": 3.0,
+      "key": true,
+      "tags": [
+        "crash",
+        "credit",
+        "liquidity"
+      ]
+    },
+    {
+      "name": "momentum_crash_2009",
+      "kind": "historical",
+      "shocks": {
+        "market": 0.36,
+        "momentum": -0.25,
+        "beta": 0.08,
+        "leverage": 0.06,
+        "residual_volatility": 0.08,
+        "size": -0.04,
+        "industry:Money": 0.2
+      },
+      "horizon_days": 57,
+      "description": "Spring 2009 rebound: past losers rallied hardest and momentum collapsed.",
+      "window": [
+        "2009-03-09",
+        "2009-05-29"
+      ],
+      "basis": {
+        "market": "index",
+        "momentum": "judgment",
+        "beta": "judgment",
+        "leverage": "judgment",
+        "residual_volatility": "judgment",
+        "size": "judgment",
+        "industry:Money": "judgment"
+      },
+      "source": "S&P 500 about +36% Mar 9 to May 29 2009; UMD about -40% over the rebound (Daniel and Moskowitz 2016).",
+      "vol_multiplier": 2.0,
+      "volume_multiplier": 0.8,
+      "spread_multiplier": 1.5,
+      "key": false,
+      "tags": [
+        "momentum",
+        "rebound"
+      ]
+    },
+    {
+      "name": "covid_crash_2020",
+      "kind": "historical",
+      "shocks": {
+        "market": -0.34,
+        "size": 0.04,
+        "value": -0.08,
+        "leverage": -0.04,
+        "momentum": 0.03,
+        "quality": 0.03,
+        "industry:Enrgy": -0.25,
+        "industry:BusEq": 0.06,
+        "industry:Hlth": 0.04,
+        "industry:Shops": -0.03
+      },
+      "horizon_days": 23,
+      "description": "Covid-19 crash from the February 2020 high to the March 23 low.",
+      "window": [
+        "2020-02-19",
+        "2020-03-23"
+      ],
+      "basis": {
+        "market": "index",
+        "size": "judgment",
+        "value": "judgment",
+        "leverage": "judgment",
+        "momentum": "judgment",
+        "quality": "judgment",
+        "industry:Enrgy": "judgment",
+        "industry:BusEq": "judgment",
+        "industry:Hlth": "judgment",
+        "industry:Shops": "judgment"
+      },
+      "source": "S&P 500 about -34% Feb 19 to Mar 23 2020; energy and value names fell most, large-cap tech held up.",
+      "vol_multiplier": 3.0,
+      "volume_multiplier": 0.6,
+      "spread_multiplier": 3.0,
+      "key": true,
+      "tags": [
+        "crash",
+        "liquidity"
+      ]
+    },
+    {
+      "name": "rate_shock_2022",
+      "kind": "historical",
+      "shocks": {
+        "market": -0.25,
+        "growth": -0.1,
+        "value": 0.12,
+        "quality": 0.03,
+        "dividend_yield": 0.05,
+        "industry:BusEq": -0.12,
+        "industry:Enrgy": 0.4,
+        "industry:Utils": 0.08
+      },
+      "horizon_days": 197,
+      "description": "2022 inflation and Fed tightening: long-duration growth de-rated.",
+      "window": [
+        "2022-01-03",
+        "2022-10-12"
+      ],
+      "basis": {
+        "market": "index",
+        "growth": "judgment",
+        "value": "judgment",
+        "quality": "judgment",
+        "dividend_yield": "judgment",
+        "industry:BusEq": "judgment",
+        "industry:Enrgy": "judgment",
+        "industry:Utils": "judgment"
+      },
+      "source": "S&P 500 about -25% Jan 3 to Oct 12 2022; value beat growth by the widest margin since 2000; energy rallied.",
+      "vol_multiplier": 1.5,
+      "volume_multiplier": 0.9,
+      "spread_multiplier": 1.3,
+      "key": false,
+      "tags": [
+        "rates",
+        "inflation"
+      ]
+    },
+    {
+      "name": "equity_crash_20",
+      "kind": "hypothetical",
+      "shocks": {
+        "market": -0.2,
+        "beta": -0.04,
+        "liquidity": -0.02,
+        "residual_volatility": -0.03
+      },
+      "horizon_days": 21,
+      "description": "Broad equity market falls 20% over a month, with correlated style moves.",
+      "window": null,
+      "basis": {
+        "market": "judgment",
+        "beta": "judgment",
+        "liquidity": "judgment",
+        "residual_volatility": "judgment"
+      },
+      "source": "Hypothetical: a round 20% market fall; other factors follow the current covariance.",
+      "vol_multiplier": 2.5,
+      "volume_multiplier": 0.6,
+      "spread_multiplier": 2.5,
+      "key": true,
+      "tags": [
+        "crash"
+      ]
+    },
+    {
+      "name": "rates_up_100bp",
+      "kind": "hypothetical",
+      "shocks": {
+        "market": -0.06,
+        "growth": -0.05,
+        "value": 0.04,
+        "dividend_yield": -0.03,
+        "leverage": -0.02,
+        "industry:Utils": -0.08,
+        "industry:Money": 0.04,
+        "industry:BusEq": -0.04
+      },
+      "horizon_days": 63,
+      "description": "Long rates rise 100bp in a quarter; duration-sensitive equities de-rate.",
+      "window": null,
+      "basis": {
+        "market": "judgment",
+        "growth": "judgment",
+        "value": "judgment",
+        "dividend_yield": "judgment",
+        "leverage": "judgment",
+        "industry:Utils": "judgment",
+        "industry:Money": "judgment",
+        "industry:BusEq": "judgment"
+      },
+      "source": "Hypothetical: rate-sensitivity signs from the 2013 taper tantrum and 2022; sizes are judgment.",
+      "vol_multiplier": 1.5,
+      "volume_multiplier": 0.9,
+      "spread_multiplier": 1.3,
+      "key": false,
+      "tags": [
+        "rates"
+      ]
+    },
+    {
+      "name": "momentum_reversal",
+      "kind": "hypothetical",
+      "shocks": {
+        "momentum": -0.15,
+        "beta": 0.03,
+        "residual_volatility": 0.04,
+        "value": 0.03
+      },
+      "horizon_days": 10,
+      "description": "A sharp momentum reversal: past winners fall and past losers rally.",
+      "window": null,
+      "basis": {
+        "momentum": "judgment",
+        "beta": "judgment",
+        "residual_volatility": "judgment",
+        "value": "judgment"
+      },
+      "source": "Hypothetical: about half of the 2009 momentum crash, compressed into two weeks (as in Jan 2001, Nov 2020).",
+      "vol_multiplier": 2.0,
+      "volume_multiplier": 0.8,
+      "spread_multiplier": 1.5,
+      "key": true,
+      "tags": [
+        "momentum",
+        "quant"
+      ]
+    },
+    {
+      "name": "credit_recession",
+      "kind": "hypothetical",
+      "shocks": {
+        "market": -0.25,
+        "leverage": -0.08,
+        "quality": 0.06,
+        "size": 0.03,
+        "industry:Money": -0.1,
+        "industry:Durbl": -0.12,
+        "industry:Utils": 0.04,
+        "industry:NoDur": 0.06
+      },
+      "horizon_days": 63,
+      "description": "Credit spreads widen sharply into a recession.",
+      "window": null,
+      "basis": {
+        "market": "judgment",
+        "leverage": "judgment",
+        "quality": "judgment",
+        "size": "judgment",
+        "industry:Money": "judgment",
+        "industry:Durbl": "judgment",
+        "industry:Utils": "judgment",
+        "industry:NoDur": "judgment"
+      },
+      "source": "Hypothetical: a milder repeat of 2008 spread through a quarter; defensives and quality outperform.",
+      "vol_multiplier": 2.0,
+      "volume_multiplier": 0.7,
+      "spread_multiplier": 2.0,
+      "key": false,
+      "tags": [
+        "credit",
+        "crash"
+      ]
+    },
+    {
+      "name": "oil_spike",
+      "kind": "hypothetical",
+      "shocks": {
+        "market": -0.08,
+        "industry:Enrgy": 0.3,
+        "industry:Durbl": -0.1,
+        "industry:Shops": -0.05,
+        "industry:Manuf": -0.04,
+        "value": 0.03
+      },
+      "horizon_days": 42,
+      "description": "Oil price doubles on a supply shock.",
+      "window": null,
+      "basis": {
+        "market": "judgment",
+        "industry:Enrgy": "judgment",
+        "industry:Durbl": "judgment",
+        "industry:Shops": "judgment",
+        "industry:Manuf": "judgment",
+        "value": "judgment"
+      },
+      "source": "Hypothetical: sign pattern of 1990 and 2022; sizes are judgment.",
+      "vol_multiplier": 1.5,
+      "volume_multiplier": 0.9,
+      "spread_multiplier": 1.3,
+      "key": false,
+      "tags": [
+        "inflation",
+        "commodities"
+      ]
+    },
+    {
+      "name": "tech_derating",
+      "kind": "hypothetical",
+      "shocks": {
+        "market": -0.1,
+        "industry:BusEq": -0.2,
+        "industry:Telcm": -0.08,
+        "growth": -0.08,
+        "value": 0.06,
+        "momentum": -0.04
+      },
+      "horizon_days": 42,
+      "description": "Technology multiples compress 30% while the rest of the market holds up.",
+      "window": null,
+      "basis": {
+        "market": "judgment",
+        "industry:BusEq": "judgment",
+        "industry:Telcm": "judgment",
+        "growth": "judgment",
+        "value": "judgment",
+        "momentum": "judgment"
+      },
+      "source": "Hypothetical: a sector-led de-rating like 2000-01 or 2022 in tech; sizes are judgment.",
+      "vol_multiplier": 1.8,
+      "volume_multiplier": 0.8,
+      "spread_multiplier": 1.5,
+      "key": false,
+      "tags": [
+        "tech",
+        "rates"
+      ]
+    },
+    {
+      "name": "liquidity_crunch",
+      "kind": "hypothetical",
+      "shocks": {
+        "market": -0.1,
+        "liquidity": -0.05,
+        "size": 0.05,
+        "residual_volatility": -0.04
+      },
+      "horizon_days": 10,
+      "description": "Market liquidity dries up: volume falls 70%, spreads triple, small and illiquid names gap down.",
+      "window": null,
+      "basis": {
+        "market": "judgment",
+        "liquidity": "judgment",
+        "size": "judgment",
+        "residual_volatility": "judgment"
+      },
+      "source": "Hypothetical: liquidity multipliers from the worst days of 2008 and March 2020; sizes are judgment.",
+      "vol_multiplier": 3.0,
+      "volume_multiplier": 0.3,
+      "spread_multiplier": 3.0,
+      "key": true,
+      "tags": [
+        "liquidity",
+        "crash"
+      ]
+    },
+    {
+      "name": "quant_degrossing",
+      "kind": "hypothetical",
+      "shocks": {
+        "market": -0.03,
+        "momentum": -0.08,
+        "quality": -0.04,
+        "value": -0.04,
+        "residual_volatility": 0.05,
+        "liquidity": -0.02
+      },
+      "horizon_days": 5,
+      "description": "Multi-strategy and quant funds cut gross together; crowded longs fall and crowded shorts rally.",
+      "window": null,
+      "basis": {
+        "market": "judgment",
+        "momentum": "judgment",
+        "quality": "judgment",
+        "value": "judgment",
+        "residual_volatility": "judgment",
+        "liquidity": "judgment"
+      },
+      "source": "Hypothetical: about twice the 2007 quant quake, as in the Feb 2021 and Jan 2024 de-grossings.",
+      "vol_multiplier": 2.5,
+      "volume_multiplier": 0.6,
+      "spread_multiplier": 2.0,
+      "key": true,
+      "tags": [
+        "quant",
+        "deleveraging"
+      ]
+    }
+  ]
+}
