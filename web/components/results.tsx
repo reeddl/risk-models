@@ -8,6 +8,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Row, RunResult } from "@/lib/types";
 import { cn, money, num, pct } from "@/lib/utils";
+import { InfoTip, Term } from "@/components/info-tip";
+import { TAB_INTRO, TIPS } from "@/lib/explain";
 
 const n = (v: unknown) => (typeof v === "number" && isFinite(v) ? v : null);
 const pretty = (s: unknown) =>
@@ -37,14 +39,15 @@ const factorName = (f: unknown) => {
   return s.startsWith("industry:") ? INDUSTRY[s.slice(9)] ?? s.slice(9) : pretty(s);
 };
 
-function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "loss" | "warn" }) {
+function Kpi({ label, value, sub, tone, tip, read }: { label: string; value: string; sub?: string; tone?: "loss" | "warn"; tip: string; read?: string }) {
   return (
     <div className="bg-card rounded-lg border p-3">
-      <div className="text-muted-foreground text-xs">{label}</div>
+      <div className="text-muted-foreground flex items-center gap-1 text-xs">{label}<InfoTip text={tip} label={label} /></div>
       <div className={cn("mt-1 text-xl font-semibold tracking-tight", tone === "loss" && "text-loss", tone === "warn" && "text-amber-600 dark:text-amber-400")}>
         {value}
       </div>
       {sub && <div className="text-muted-foreground mt-0.5 text-xs">{sub}</div>}
+      {read && <p className="mt-2 border-t pt-2 text-xs leading-relaxed">{read}</p>}
     </div>
   );
 }
@@ -119,7 +122,11 @@ function PnlHistogram({ h }: { h: RunResult["charts"]["pnl_hist"] }) {
   );
 }
 
-function DataTable({ cols, rows }: { cols: { key: string; label: string; render?: (r: Row) => React.ReactNode; align?: "right" }[]; rows: Row[] }) {
+function Intro({ children }: { children: React.ReactNode }) {
+  return <p className="text-muted-foreground mb-3 text-sm">{children}</p>;
+}
+
+function DataTable({ cols, rows }: { cols: { key: string; label: React.ReactNode; render?: (r: Row) => React.ReactNode; align?: "right" }[]; rows: Row[] }) {
   return (
     <div className="overflow-x-auto">
       <Table>
@@ -152,6 +159,7 @@ function Alerts({ alerts }: { alerts: RunResult["alerts"] }) {
   return (
     <Card className="gap-3 py-4">
       <CardContent className="space-y-2 px-4">
+        <div className="text-muted-foreground flex items-center gap-1 text-xs font-medium">Limit checks<InfoTip text={TIPS.alerts} label="limit checks" /></div>
         {shown.length === 0 && <p className="text-muted-foreground text-sm">No limit breaches or warnings.</p>}
         {shown.map((a, i) => (
           <div key={i} className="flex items-start gap-2 text-sm">
@@ -177,23 +185,51 @@ export function Results({ r }: { r: RunResult }) {
   const factorsShown = r.factors.filter((f) => Math.abs(n(f.exposure) ?? 0) > 0.005 || Math.abs(n(f.pct_of_variance) ?? 0) > 0.005);
   const maxFac = Math.max(...factorsShown.map((f) => Math.abs(n(f.pct_of_variance) ?? 0)), 1e-9);
   const maxStress = Math.max(...r.stress.map((x) => Math.abs(n(x.pnl) ?? 0)), 1e-9);
+  const vol = n(s.vol_annual), v1 = n(s.parametric_var_1d), ws = n(s.worst_stress_pnl), l5 = n(s.liquidatable_5d);
+  const conf = n(s.confidence) ?? 0.99;
+  const odds = Math.round(1 / Math.max(1 - conf, 1e-6));
+  const read = {
+    vol: vol != null ? `In a typical year, expect the portfolio to end within about ${money(vol * r.nav)} up or down.` : undefined,
+    var: v1 != null
+      ? `On ${odds - 1} days out of ${odds}, a one-day loss should be smaller than ${money(v1 * r.nav)}.${varUse != null && varUse >= 1 ? " That's more risk than the default 2% limit." : ""}`
+      : undefined,
+    stress: ws != null ? `If ${scenarioName(s.worst_stress)} happened again, the portfolio could lose about ${money(Math.abs(ws) * r.nav)}. A rough estimate.` : undefined,
+    liq: l5 != null ? `Trading carefully, you could sell ${pct(l5, 0)} of everything within a week.` : undefined,
+  };
 
   return (
     <div className="animate-fade-up space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Kpi label="Annual volatility" value={pct(n(s.vol_annual))} sub={`${pct(n(s.factor_share), 0)} from factors · beta ${num(n(s.beta))}`} />
+        <Kpi
+          label="Annual volatility"
+          value={pct(n(s.vol_annual))}
+          sub={`${pct(n(s.factor_share), 0)} from factors · beta ${num(n(s.beta))}`}
+          tip={`${TIPS.vol} ${TIPS.factorShare} ${TIPS.beta}`}
+          read={read.vol}
+        />
         <Kpi
           label={`1-day ${pct(n(s.confidence), 0)} VaR`}
           value={pct(n(s.parametric_var_1d), 2)}
           sub={varUse != null ? `${pct(varUse, 0)} of the 2% limit` : `${money((n(s.parametric_var_1d) ?? 0) * r.nav)}`}
           tone={varUse != null && varUse >= 1 ? "loss" : varUse != null && varUse >= 0.7 ? "warn" : undefined}
+          tip={`${TIPS.var} ${TIPS.limit}`}
+          read={read.var}
         />
-        <Kpi label="Worst stress" value={pct(n(s.worst_stress_pnl))} sub={scenarioName(s.worst_stress)} tone={(n(s.worst_stress_pnl) ?? 0) < -0.2 ? "loss" : undefined} />
+        <Kpi
+          label="Worst stress"
+          value={pct(n(s.worst_stress_pnl))}
+          sub={scenarioName(s.worst_stress)}
+          tone={(n(s.worst_stress_pnl) ?? 0) < -0.2 ? "loss" : undefined}
+          tip={TIPS.stress}
+          read={read.stress}
+        />
         <Kpi
           label="Out in 5 days"
           value={pct(n(s.liquidatable_5d), 0)}
           sub={`of gross · ${num(n(s.days_to_liquidate_90), 1)} days for 90%`}
           tone={(n(s.liquidatable_5d) ?? 1) < 0.8 ? "warn" : undefined}
+          tip={`${TIPS.liquidity} ${TIPS.gross}`}
+          read={read.liq}
         />
       </div>
 
@@ -209,6 +245,7 @@ export function Results({ r }: { r: RunResult }) {
         </TabsList>
 
         <TabsContent value="positions">
+          <Intro>{TAB_INTRO.positions}</Intro>
           <Card className="py-2"><CardContent className="px-2">
             <DataTable
               rows={r.positions}
@@ -216,10 +253,10 @@ export function Results({ r }: { r: RunResult }) {
                 { key: "ticker", label: "Ticker", render: (p) => <span className="font-medium">{String(p.ticker)}</span> },
                 { key: "sector", label: "Sector", render: (p) => <span className="text-muted-foreground">{String(p.sector ?? "–")}</span> },
                 { key: "value", label: "Value", align: "right", render: (p) => money(n(p.value)) },
-                { key: "weight", label: "Weight", align: "right", render: (p) => pct(n(p.weight)) },
-                { key: "beta", label: "Beta", align: "right", render: (p) => num(n(p.beta)) },
-                { key: "total_vol", label: "Vol", align: "right", render: (p) => pct(n(p.total_vol), 0) },
-                { key: "pct_of_variance", label: "Share of risk", render: (p) => (
+                { key: "weight", label: <Term tip={TIPS.weight}>Weight</Term>, align: "right", render: (p) => pct(n(p.weight)) },
+                { key: "beta", label: <Term tip={TIPS.positionBeta}>Beta</Term>, align: "right", render: (p) => num(n(p.beta)) },
+                { key: "total_vol", label: <Term tip={TIPS.positionVol}>Vol</Term>, align: "right", render: (p) => pct(n(p.total_vol), 0) },
+                { key: "pct_of_variance", label: <Term tip={TIPS.shareOfRisk}>Share of risk</Term>, render: (p) => (
                   <div className="flex items-center gap-2"><Bar value={n(p.pct_of_variance) ?? 0} max={maxPos} /><span className="w-12 text-right text-xs tabular-nums">{pct(n(p.pct_of_variance), 0)}</span></div>
                 ) },
               ]}
@@ -228,22 +265,23 @@ export function Results({ r }: { r: RunResult }) {
         </TabsContent>
 
         <TabsContent value="factors">
+          <Intro>{TAB_INTRO.factors}</Intro>
           <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
             <Card className="py-2"><CardContent className="px-2">
               <DataTable
                 rows={factorsShown}
                 cols={[
                   { key: "factor", label: "Factor", render: (f) => <span className="font-medium">{factorName(f.factor)}</span> },
-                  { key: "exposure", label: "Exposure", align: "right", render: (f) => num(n(f.exposure)) },
-                  { key: "volatility", label: "Factor vol", align: "right", render: (f) => pct(n(f.volatility), 0) },
-                  { key: "pct_of_variance", label: "Share of risk", render: (f) => (
+                  { key: "exposure", label: <Term tip={TIPS.exposure}>Exposure</Term>, align: "right", render: (f) => num(n(f.exposure)) },
+                  { key: "volatility", label: <Term tip={TIPS.factorVol}>Factor vol</Term>, align: "right", render: (f) => pct(n(f.volatility), 0) },
+                  { key: "pct_of_variance", label: <Term tip={TIPS.shareOfRisk}>Share of risk</Term>, render: (f) => (
                     <div className="flex items-center gap-2"><Bar value={n(f.pct_of_variance) ?? 0} max={maxFac} signed /><span className="w-12 text-right text-xs tabular-nums">{pct(n(f.pct_of_variance), 0)}</span></div>
                   ) },
                 ]}
               />
             </CardContent></Card>
             <Card>
-              <CardHeader><CardTitle className="text-sm">Where the risk comes from</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-sm"><Term tip={TIPS.groups}>Where the risk comes from</Term></CardTitle></CardHeader>
               <CardContent className="space-y-3">
                 {[...r.groups, { group: "specific", pct_of_variance: 1 - (n(s.factor_share) ?? 0) }].map((g) => (
                   <div key={String(g.group)} className="space-y-1">
@@ -258,37 +296,39 @@ export function Results({ r }: { r: RunResult }) {
         </TabsContent>
 
         <TabsContent value="var">
+          <Intro>{TAB_INTRO.var}</Intro>
           <div className="grid gap-4 md:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle className="text-sm">Value at risk</CardTitle>
-                <CardDescription>{pct(n(s.confidence), 0)} confidence, share of NAV ({money(r.nav)})</CardDescription>
+                <CardTitle className="text-sm"><Term tip={TIPS.var}>Value at risk</Term></CardTitle>
+                <CardDescription className="flex items-center gap-1">{pct(n(s.confidence), 0)} confidence, share of NAV ({money(r.nav)})<InfoTip text={TIPS.nav} label="NAV" /></CardDescription>
               </CardHeader>
               <CardContent>
                 <Table>
-                  <TableHeader><TableRow><TableHead /><TableHead className="text-right">1 day</TableHead><TableHead className="text-right">10 days</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead><Term tip={TIPS.method}>Method</Term></TableHead><TableHead className="text-right">1 day</TableHead><TableHead className="text-right"><Term tip={TIPS.horizon}>10 days</Term></TableHead></TableRow></TableHeader>
                   <TableBody>
                     {[
                       ["Parametric VaR", "parametric_var"], ["Parametric CVaR", "parametric_cvar"],
                       ["Historical VaR", "historical_var"], ["Historical CVaR", "historical_cvar"],
                     ].map(([label, k]) => (
                       <TableRow key={k}>
-                        <TableCell>{label}</TableCell>
+                        <TableCell>{label.endsWith("CVaR") ? <Term tip={TIPS.cvar}>{label}</Term> : label}</TableCell>
                         <TableCell className="text-right tabular-nums">{pct(n(s[`${k}_1d`]), 2)}</TableCell>
                         <TableCell className="text-right tabular-nums">{pct(n(s[`${k}_10d`]), 2)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
+                <p className="text-muted-foreground mt-3 text-xs">CVaR is the average loss on the worst days, so it's bigger than VaR. If historical and parametric differ a lot, past markets were rougher than the formula assumes.</p>
               </CardContent>
             </Card>
             <Card>
-              <CardHeader><CardTitle className="text-sm">Daily P&amp;L distribution</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-sm"><Term tip={TIPS.histogram}>Daily P&amp;L distribution</Term></CardTitle></CardHeader>
               <CardContent><PnlHistogram h={r.charts.pnl_hist} /></CardContent>
             </Card>
             <Card className="md:col-span-2">
               <CardHeader>
-                <CardTitle className="text-sm">Today&apos;s portfolio over the past year</CardTitle>
+                <CardTitle className="text-sm"><Term tip={TIPS.backtest}>Today&apos;s portfolio over the past year</Term></CardTitle>
                 <CardDescription>Cumulative return if you had held these weights</CardDescription>
               </CardHeader>
               <CardContent><Spark data={r.charts.cumulative} /></CardContent>
@@ -297,6 +337,7 @@ export function Results({ r }: { r: RunResult }) {
         </TabsContent>
 
         <TabsContent value="stress">
+          <Intro>{TAB_INTRO.stress}</Intro>
           <Card className="py-2"><CardContent className="px-2">
             <DataTable
               rows={r.stress}
@@ -307,22 +348,23 @@ export function Results({ r }: { r: RunResult }) {
                     <div className="text-muted-foreground truncate text-xs" title={String(x.description ?? "")}>{String(x.description ?? "")}</div>
                   </div>
                 ) },
-                { key: "kind", label: "Type", render: (x) => (
+                { key: "kind", label: <Term tip={TIPS.stressKind}>Type</Term>, render: (x) => (
                   <Badge variant={x.kind === "historical" ? "secondary" : "outline"}>{String(x.kind)}{x.calibration === "approximate" ? " · approx." : ""}</Badge>
                 ) },
-                { key: "pnl", label: "P&L", render: (x) => (
+                { key: "pnl", label: <Term tip="The estimated gain or loss in that scenario, as a share of NAV.">P&amp;L</Term>, render: (x) => (
                   <div className="flex items-center gap-2"><Bar value={n(x.pnl) ?? 0} max={maxStress} signed /><span className={cn("w-14 text-right text-xs tabular-nums", (n(x.pnl) ?? 0) < 0 && "text-loss")}>{pct(n(x.pnl))}</span></div>
                 ) },
-                { key: "worst_position", label: "Hit hardest", render: (x) => String(x.worst_position ?? "–") },
+                { key: "worst_position", label: <Term tip={TIPS.hitHardest}>Hit hardest</Term>, render: (x) => String(x.worst_position ?? "–") },
               ]}
             />
           </CardContent></Card>
         </TabsContent>
 
         <TabsContent value="liquidity">
+          <Intro>{TAB_INTRO.liquidity}</Intro>
           <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
             <Card>
-              <CardHeader><CardTitle className="text-sm">Time to exit at 20% of daily volume</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-sm"><Term tip={`${TIPS.liquidity} The bars show what share of gross falls in each time band.`}>Time to exit at 20% of daily volume</Term></CardTitle></CardHeader>
               <CardContent className="space-y-3">
                 {r.liquidity_buckets.filter((b) => b.bucket !== "total").map((b) => (
                   <div key={String(b.bucket)} className="space-y-1">
@@ -338,9 +380,9 @@ export function Results({ r }: { r: RunResult }) {
                 cols={[
                   { key: "ticker", label: "Ticker", render: (x) => <span className="font-medium">{String(x.ticker)}</span> },
                   { key: "value", label: "Value", align: "right", render: (x) => money(n(x.value)) },
-                  { key: "pct_adv", label: "% of daily volume", align: "right", render: (x) => pct(n(x.pct_adv), 2) },
-                  { key: "days_to_liquidate", label: "Days to exit", align: "right", render: (x) => num(n(x.days_to_liquidate), 2) },
-                  { key: "exit_cost", label: "Exit cost", align: "right", render: (x) => pct(n(x.exit_cost), 2) },
+                  { key: "pct_adv", label: <Term tip={TIPS.pctAdv}>% of daily volume</Term>, align: "right", render: (x) => pct(n(x.pct_adv), 2) },
+                  { key: "days_to_liquidate", label: <Term tip={TIPS.daysToExit}>Days to exit</Term>, align: "right", render: (x) => num(n(x.days_to_liquidate), 2) },
+                  { key: "exit_cost", label: <Term tip={TIPS.exitCost}>Exit cost</Term>, align: "right", render: (x) => pct(n(x.exit_cost), 2) },
                 ]}
               />
             </CardContent></Card>
