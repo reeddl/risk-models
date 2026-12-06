@@ -98,19 +98,21 @@ function PnlHistogram({ h }: { h: RunResult["charts"]["pnl_hist"] }) {
   const lo = h.edges[0], hi = h.edges[h.edges.length - 1];
   const x = (v: number) => ((v - lo) / (hi - lo || 1)) * W;
   const bw = W / h.counts.length;
+  // VaR is a loss, so its line sits on the negative side whatever sign the API sends.
+  const pv = Math.abs(h.var), hv = Math.abs(h.hist_var);
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H + 18}`} className="h-44 w-full" role="img" aria-label="Distribution of simulated daily P&L">
         {h.counts.map((c, i) => {
-          const left = h.edges[i + 1] <= -h.var;
+          const left = h.edges[i + 1] <= -pv;
           const bh = max ? (c / max) * H : 0;
           return <rect key={i} x={i * bw + 1} y={H - bh} width={Math.max(bw - 2, 1)} height={bh} rx="1.5" fill={left ? "var(--loss)" : "var(--wave-2)"} opacity={left ? 0.85 : 0.6} />;
         })}
-        {[{ v: -h.var, label: "Parametric VaR" }, { v: -h.hist_var, label: "Historical VaR" }].map((m, i) =>
+        {[{ v: -pv, label: "Parametric VaR" }, { v: -hv, label: "Historical VaR" }].map((m, i) =>
           m.v >= lo && m.v <= hi ? (
             <g key={m.label}>
               <line x1={x(m.v)} x2={x(m.v)} y1={0} y2={H} stroke="var(--foreground)" strokeDasharray={i ? "2 3" : "4 3"} opacity="0.6" />
-              <text x={x(m.v) + 4} y={12 + i * 14} fontSize="11" fill="var(--muted-foreground)">{m.label} {pct(-m.v)}</text>
+              <text x={x(m.v) + 4} y={12 + i * 14} fontSize="11" fill="var(--muted-foreground)">{m.label} {pct(m.v)}</text>
             </g>
           ) : null,
         )}
