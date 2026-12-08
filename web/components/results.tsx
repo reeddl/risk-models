@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Row, RunResult } from "@/lib/types";
 import { cn, money, num, pct } from "@/lib/utils";
 import { InfoTip, Term } from "@/components/info-tip";
+import { ReturnChart } from "@/components/return-chart";
 import { TAB_INTRO, TIPS } from "@/lib/explain";
 
 const n = (v: unknown) => (typeof v === "number" && isFinite(v) ? v : null);
@@ -63,31 +64,6 @@ function Bar({ value, max, signed }: { value: number; max: number; signed?: bool
         style={signed ? { width: `${w}%`, [value < 0 ? "right" : "left"]: "50%" } : { width: `${w}%`, left: 0 }}
       />
     </div>
-  );
-}
-
-function Spark({ data }: { data: { date: string; value: number | null }[] }) {
-  const pts = data.filter((d) => d.value != null) as { date: string; value: number }[];
-  if (pts.length < 2) return null;
-  const W = 600, H = 140, pad = 6;
-  const vs = pts.map((p) => p.value);
-  const lo = Math.min(0, ...vs), hi = Math.max(0, ...vs);
-  const x = (i: number) => pad + (i / (pts.length - 1)) * (W - 2 * pad);
-  const y = (v: number) => pad + (1 - (v - lo) / (hi - lo || 1)) * (H - 2 * pad);
-  const d = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join("");
-  const last = vs[vs.length - 1];
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full" preserveAspectRatio="none" role="img" aria-label={`Cumulative return ${pct(last)}`}>
-      <defs>
-        <linearGradient id="spark" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--wave-1)" stopOpacity="0.25" />
-          <stop offset="1" stopColor="var(--wave-1)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <line x1={pad} x2={W - pad} y1={y(0)} y2={y(0)} stroke="var(--border)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
-      <path d={`${d}L${x(pts.length - 1)},${y(lo)}L${x(0)},${y(lo)}Z`} fill="url(#spark)" />
-      <path d={d} fill="none" stroke="var(--wave-1)" strokeWidth="1.75" vectorEffect="non-scaling-stroke" />
-    </svg>
   );
 }
 
@@ -331,9 +307,9 @@ export function Results({ r }: { r: RunResult }) {
             <Card className="md:col-span-2">
               <CardHeader>
                 <CardTitle className="text-sm"><Term tip={TIPS.backtest}>Today&apos;s portfolio over the past year</Term></CardTitle>
-                <CardDescription>Cumulative return if you had held these weights</CardDescription>
+                <CardDescription>Cumulative return if you had held these weights. Hover, or drag on a phone, to see any day.</CardDescription>
               </CardHeader>
-              <CardContent><Spark data={r.charts.cumulative} /></CardContent>
+              <CardContent><ReturnChart data={r.charts.cumulative} nav={r.nav} /></CardContent>
             </Card>
           </div>
         </TabsContent>

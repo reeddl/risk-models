@@ -27,7 +27,7 @@ export const TIPS = {
   exitCost: "The estimated cost of selling the whole position, from the gap between buy and sell prices and from pushing the price as you sell, as a share of its value.",
   alerts: "These notes flag where the portfolio breaks or nears the limits built into the models. Red means over a limit and amber means close to one. The limits are sensible defaults, not rules you must follow.",
   histogram: "Each bar counts how many past days the portfolio would have gained or lost that much. Red bars are days worse than VaR.",
-  backtest: "This replays today's holdings over the past year. It is not your actual past return, because you may not have held these positions.",
+  backtest: "This replays today's holdings over the past year. It is not your actual past return, because you may not have held these positions. The left axis is the total gain or loss since the start, in percent, and the bottom axis shows the months. Point at any day to see its date, the total change since the start and that day's change. Dollar figures assume today's portfolio value was invested at the start.",
 } as const;
 
 export const TAB_INTRO = {
