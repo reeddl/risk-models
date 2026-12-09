@@ -27,13 +27,14 @@ export const TIPS = {
   exitCost: "The estimated cost of selling the whole position, from the gap between buy and sell prices and from pushing the price as you sell, as a share of its value.",
   alerts: "These notes flag where the portfolio breaks or nears the limits built into the models. Red means over a limit and amber means close to one. The limits are sensible defaults, not rules you must follow.",
   histogram: "Each bar counts how many past days the portfolio would have gained or lost that much. Red bars are days worse than VaR.",
-  backtest: "This replays today's holdings over the past year. It is not your actual past return, because you may not have held these positions.",
+  backtest: "This replays today's holdings over the past year. It is not your actual past return, because you may not have held these positions. The left axis is the total gain or loss since the start, in percent, and the bottom axis shows the months. Point at any day to see its date, the total change since the start and that day's change. Dollar figures assume today's portfolio value was invested at the start.",
 } as const;
 
-export const TAB_INTRO = {
+export const SECTION_INTRO = {
   positions: "Each holding, how much it moves with the market, and how much of the portfolio's total risk it carries.",
   factors: "The broad forces behind the portfolio's swings. A large factor share means your stocks tend to rise and fall together.",
   var: "How much you could lose on a bad day. The 1-day 99% parametric figure is the main yardstick.",
   stress: "What the portfolio might lose if a past crisis or a made-up shock hit tomorrow.",
   liquidity: "How fast you could sell everything without moving prices, trading at most a fifth of each stock's normal daily volume.",
+  limits: "Where the portfolio breaks or nears the limits built into the models. Red means over a limit and amber means close to one. The limits are sensible defaults, not rules you must follow.",
 } as const;

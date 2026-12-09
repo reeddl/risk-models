@@ -1,21 +1,17 @@
 "use client";
 
 import * as React from "react";
-import dynamic from "next/dynamic";
-import { FlaskConical, Loader2, Play, RotateCcw, Sparkles } from "lucide-react";
+import { FlaskConical, Loader2, Pencil, Play, RotateCcw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PortfolioEditor, newRow } from "@/components/portfolio-editor";
 import { Results } from "@/components/results";
-import { SineWaves } from "@/components/sine-waves";
-import { VisualBoundary } from "@/components/visual-boundary";
+import { RunSequence } from "@/components/run-sequence";
+import type { Holding } from "@/components/run-surface";
 import { runModels, toPayload } from "@/lib/api";
 import type { Position, RunResult } from "@/lib/types";
 import { TICKERS } from "@/lib/tickers";
-import { cn, pct } from "@/lib/utils";
-
-// three.js is heavy, so the 3D surface loads only once someone presses Run.
-const ConvexitySurface = dynamic(() => import("@/components/convexity-surface").then((m) => m.ConvexitySurface), { ssr: false });
+import { cn, money } from "@/lib/utils";
 
 const EXAMPLE: [string, number][] = [
   ["AAPL", 60000], ["MSFT", 55000], ["NVDA", 40000], ["AMZN", 35000], ["JPM", 30000],
@@ -27,7 +23,12 @@ const example = (): Position[] =>
     return { id: crypto.randomUUID(), ticker: t, name: k?.name, sector: k?.sector, mode: "value", amount: String(v) };
   });
 
-const STEPS = ["Fetching three years of prices", "Fitting the factor model", "Simulating VaR and CVaR", "Running 16 stress scenarios", "Checking liquidity"];
+/** Sizes as typed, scaled so their absolute values add to 1; only used to shape the run animation. */
+const holdingsOf = (positions: Position[]): Holding[] => {
+  const rows = toPayload(positions).map((p) => ({ ticker: p.ticker, a: Number(p.value ?? p.shares ?? 0) }));
+  const gross = rows.reduce((s, r) => s + Math.abs(r.a), 0) || 1;
+  return rows.map((r) => ({ ticker: r.ticker, w: r.a / gross }));
+};
 
 type Phase = "idle" | "running" | "done" | "error";
 
@@ -36,7 +37,8 @@ export default function Page() {
   const [nav, setNav] = React.useState("");
   const [name, setName] = React.useState("");
   const [phase, setPhase] = React.useState<Phase>("idle");
-  const [step, setStep] = React.useState(0);
+  const [sequence, setSequence] = React.useState<Holding[] | null>(null);
+  const [editing, setEditing] = React.useState(true);
   const [result, setResult] = React.useState<RunResult | null>(null);
   const [error, setError] = React.useState("");
   const resultsRef = React.useRef<HTMLDivElement>(null);
@@ -44,33 +46,33 @@ export default function Page() {
   const ready = toPayload(positions).length > 0;
   const started = phase !== "idle";
 
-  React.useEffect(() => {
-    if (phase !== "running") return;
-    setStep(0);
-    const t = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 1600);
-    return () => clearInterval(t);
-  }, [phase]);
 
   const run = async (demo = false) => {
     if (!ready) return;
     setPhase("running");
     setError("");
+    setSequence(holdingsOf(positions));
     try {
       const navNum = Number(nav.replace(/[,$\s]/g, ""));
       const r = await runModels(positions, nav && navNum > 0 ? navNum : null, demo, name || undefined);
       setResult(r);
       setPhase("done");
-      requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (e) {
+      setSequence(null);
       setError((e as Error).message);
       setPhase("error");
     }
   };
 
-  // The animation is decoration. After a run it settles to a level set by the portfolio's volatility.
-  const vol = typeof result?.summary.vol_annual === "number" ? result.summary.vol_annual : 0.2;
-  const energy = phase === "running" ? 1 : phase === "done" ? Math.min(0.25 + vol, 0.75) : 0.3;
-  const curvature = phase === "done" ? Math.min(0.6 + vol * 2, 1.8) : 1;
+  // The run sequence hands over to the results once it has played out.
+  const finishSequence = React.useCallback(() => {
+    setSequence(null);
+    setEditing(false);
+    requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ block: "start" }));
+  }, []);
+
+  const count = toPayload(positions).length;
+  const navShown = Number(nav.replace(/[,$\s]/g, "")) || result?.nav;
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
@@ -82,14 +84,27 @@ export default function Page() {
           </p>
         </div>
         {started && (
-          <Button variant="ghost" size="sm" onClick={() => { setPhase("idle"); setResult(null); setError(""); }}>
+          <Button variant="ghost" size="sm" onClick={() => { setPhase("idle"); setResult(null); setError(""); setEditing(true); }}>
             <RotateCcw /> Start over
           </Button>
         )}
       </header>
 
-      <div className={cn("grid gap-6", started && "lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]")}>
-        <Card className={cn("h-fit", !started && "mx-auto w-full max-w-3xl")}>
+      {phase === "done" && result && !editing ? (
+        <Card className="py-3">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 px-4">
+            <div className="text-sm">
+              <span className="font-medium">{name || "Portfolio"}</span>
+              <span className="text-muted-foreground"> · {count} position{count === 1 ? "" : "s"}{navShown ? ` · NAV ${money(navShown)}` : ""}</span>
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setEditing(true)}><Pencil /> Edit positions</Button>
+              <Button size="sm" onClick={() => run(false)}><Play /> Run again</Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="mx-auto h-fit w-full max-w-3xl">
           <CardContent className="space-y-4">
             <PortfolioEditor positions={positions} setPositions={setPositions} nav={nav} setNav={setNav} name={name} setName={setName} />
             <div className="flex flex-wrap gap-2 border-t pt-4">
@@ -101,42 +116,28 @@ export default function Page() {
                   <Sparkles /> Load an example portfolio
                 </Button>
               )}
+              {phase === "done" && result && (
+                <Button variant="ghost" onClick={() => setEditing(false)}>Hide editor</Button>
+              )}
             </div>
           </CardContent>
         </Card>
+      )}
 
-        {started && (
-          <section className="relative min-h-[22rem] overflow-hidden rounded-xl border">
-            <VisualBoundary><SineWaves energy={energy} className="absolute inset-0 h-full w-full" /></VisualBoundary>
-            <VisualBoundary><ConvexitySurface energy={energy} curvature={curvature} className="absolute inset-0 opacity-90" /></VisualBoundary>
-            <div className="relative flex h-full min-h-[22rem] flex-col justify-end p-5">
-              {phase === "running" && (
-                <div className="bg-background/70 w-fit rounded-lg px-3 py-2 text-sm backdrop-blur">
-                  <div className="flex items-center gap-2 font-medium"><Loader2 className="size-4 animate-spin" /> {STEPS[step]}</div>
-                </div>
-              )}
-              {phase === "error" && (
-                <div className="bg-background/85 max-w-md space-y-3 rounded-lg p-4 text-sm backdrop-blur">
-                  <p className="font-medium">The run didn&apos;t finish.</p>
-                  <p className="text-muted-foreground">{error}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" onClick={() => run(false)}><RotateCcw /> Try again</Button>
-                    <Button size="sm" variant="outline" onClick={() => run(true)}><FlaskConical /> Run on synthetic prices</Button>
-                  </div>
-                </div>
-              )}
-              {phase === "done" && result && (
-                <div className="bg-background/70 w-fit rounded-lg px-3 py-2 backdrop-blur">
-                  <div className="text-muted-foreground text-xs">Annual volatility</div>
-                  <div className="text-3xl font-semibold tracking-tight">{pct(vol)}</div>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-      </div>
+      {phase === "error" && (
+        <div className="mx-auto mt-4 max-w-3xl space-y-3 rounded-lg border p-4 text-sm">
+          <p className="font-medium">The run didn&apos;t finish.</p>
+          <p className="text-muted-foreground">{error}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => run(false)}><RotateCcw /> Try again</Button>
+            <Button size="sm" variant="outline" onClick={() => run(true)}><FlaskConical /> Run on synthetic prices</Button>
+          </div>
+        </div>
+      )}
 
-      {phase === "done" && result && (
+      {sequence && <RunSequence holdings={sequence} ready={phase === "done"} onFinish={finishSequence} />}
+
+      {phase === "done" && result && !sequence && (
         <div ref={resultsRef} className="mt-8 scroll-mt-6 space-y-3">
           {result.demo ? (
             <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">

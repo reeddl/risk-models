@@ -5,11 +5,11 @@ import { AlertTriangle, ChevronDown, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Row, RunResult } from "@/lib/types";
 import { cn, money, num, pct } from "@/lib/utils";
 import { InfoTip, Term } from "@/components/info-tip";
-import { TAB_INTRO, TIPS } from "@/lib/explain";
+import { ReturnChart } from "@/components/return-chart";
+import { SECTION_INTRO, TIPS } from "@/lib/explain";
 
 const n = (v: unknown) => (typeof v === "number" && isFinite(v) ? v : null);
 const pretty = (s: unknown) =>
@@ -66,31 +66,6 @@ function Bar({ value, max, signed }: { value: number; max: number; signed?: bool
   );
 }
 
-function Spark({ data }: { data: { date: string; value: number | null }[] }) {
-  const pts = data.filter((d) => d.value != null) as { date: string; value: number }[];
-  if (pts.length < 2) return null;
-  const W = 600, H = 140, pad = 6;
-  const vs = pts.map((p) => p.value);
-  const lo = Math.min(0, ...vs), hi = Math.max(0, ...vs);
-  const x = (i: number) => pad + (i / (pts.length - 1)) * (W - 2 * pad);
-  const y = (v: number) => pad + (1 - (v - lo) / (hi - lo || 1)) * (H - 2 * pad);
-  const d = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join("");
-  const last = vs[vs.length - 1];
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-36 w-full" preserveAspectRatio="none" role="img" aria-label={`Cumulative return ${pct(last)}`}>
-      <defs>
-        <linearGradient id="spark" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--wave-1)" stopOpacity="0.25" />
-          <stop offset="1" stopColor="var(--wave-1)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <line x1={pad} x2={W - pad} y1={y(0)} y2={y(0)} stroke="var(--border)" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
-      <path d={`${d}L${x(pts.length - 1)},${y(lo)}L${x(0)},${y(lo)}Z`} fill="url(#spark)" />
-      <path d={d} fill="none" stroke="var(--wave-1)" strokeWidth="1.75" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 function PnlHistogram({ h }: { h: RunResult["charts"]["pnl_hist"] }) {
   if (!h?.counts?.length) return null;
   const W = 600, H = 150;
@@ -124,8 +99,85 @@ function PnlHistogram({ h }: { h: RunResult["charts"]["pnl_hist"] }) {
   );
 }
 
-function Intro({ children }: { children: React.ReactNode }) {
-  return <p className="text-muted-foreground mb-3 text-sm">{children}</p>;
+const SECTIONS = [
+  { id: "positions", label: "Positions" },
+  { id: "factors", label: "Factors" },
+  { id: "var", label: "Value at risk" },
+  { id: "stress", label: "Stress tests" },
+  { id: "liquidity", label: "Liquidity" },
+  { id: "limits", label: "Limit checks" },
+] as const;
+type SectionId = (typeof SECTIONS)[number]["id"];
+
+/** One chapter of the results page: a numbered heading, a plain-language lead and a one-line takeaway. */
+function Section({ id, intro, takeaway, children }: { id: SectionId; intro: string; takeaway?: React.ReactNode; children: React.ReactNode }) {
+  const i = SECTIONS.findIndex((x) => x.id === id);
+  return (
+    <section id={`sec-${id}`} data-section={id} className="scroll-mt-20 border-t pt-8">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div className="max-w-2xl">
+          <div className="text-muted-foreground font-mono text-xs">{String(i + 1).padStart(2, "0")}</div>
+          <h2 className="text-lg font-semibold tracking-tight">{SECTIONS[i].label}</h2>
+          <p className="text-muted-foreground mt-1 text-sm">{intro}</p>
+        </div>
+        {takeaway && <p className="bg-muted/60 rounded-md px-3 py-1.5 text-sm">{takeaway}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Sticky jump links that follow the reader down the page. */
+function SectionNav() {
+  const [active, setActive] = React.useState<SectionId>("positions");
+  React.useEffect(() => {
+    const els = SECTIONS.map((x) => document.getElementById(`sec-${x.id}`)).filter(Boolean) as HTMLElement[];
+    const io = new IntersectionObserver(
+      (entries) => {
+        const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (vis[0]) setActive((vis[0].target as HTMLElement).dataset.section as SectionId);
+      },
+      { rootMargin: "-80px 0px -60% 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+  return (
+    <nav className="bg-background/85 sticky top-0 z-20 -mx-4 border-b px-4 py-2 backdrop-blur" aria-label="Results sections">
+      <div className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+        {SECTIONS.map((x) => (
+          <a
+            key={x.id}
+            href={`#sec-${x.id}`}
+            onClick={(e) => {
+              e.preventDefault();
+              document.getElementById(`sec-${x.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+            className={cn(
+              "shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors",
+              active === x.id ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground hover:bg-muted",
+            )}
+          >
+            {x.label}
+          </a>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+/** Long lists open on their most important rows; the rest are one click away. */
+function useShowMore<T>(rows: T[], first: number) {
+  const [all, setAll] = React.useState(false);
+  const shown = all ? rows : rows.slice(0, first);
+  const toggle =
+    rows.length > first ? (
+      <button onClick={() => setAll(!all)} className="text-muted-foreground hover:text-foreground flex items-center gap-1 px-2 pt-2 pb-1 text-xs">
+        <ChevronDown className={cn("size-3 transition-transform", all && "rotate-180")} />
+        {all ? "Show fewer" : `Show all ${rows.length}`}
+      </button>
+    ) : null;
+  return [shown, toggle] as const;
 }
 
 function DataTable({ cols, rows }: { cols: { key: string; label: React.ReactNode; render?: (r: Row) => React.ReactNode; align?: "right" }[]; rows: Row[] }) {
@@ -152,29 +204,28 @@ function DataTable({ cols, rows }: { cols: { key: string; label: React.ReactNode
 }
 
 function Alerts({ alerts }: { alerts: RunResult["alerts"] }) {
-  const [all, setAll] = React.useState(false);
+  const [info, setInfo] = React.useState(false);
   const order = { breach: 0, warning: 1, info: 2 } as Record<string, number>;
   const sorted = [...alerts].sort((a, b) => (order[a.severity] ?? 3) - (order[b.severity] ?? 3));
   const important = sorted.filter((a) => a.severity !== "info");
-  const shown = all ? sorted : important.slice(0, 4);
-  if (!sorted.length) return null;
+  const notes = sorted.filter((a) => a.severity === "info");
+  const shown = info ? sorted : important;
   return (
     <Card className="gap-3 py-4">
       <CardContent className="space-y-2 px-4">
-        <div className="text-muted-foreground flex items-center gap-1 text-xs font-medium">Limit checks<InfoTip text={TIPS.alerts} label="limit checks" /></div>
-        {shown.length === 0 && <p className="text-muted-foreground text-sm">No limit breaches or warnings.</p>}
+        {important.length === 0 && <p className="text-muted-foreground text-sm">No limit breaches or warnings.</p>}
         {shown.map((a, i) => (
           <div key={i} className="flex items-start gap-2 text-sm">
             {a.severity === "info" ? <Info className="text-muted-foreground mt-0.5 size-4 shrink-0" /> : <AlertTriangle className={cn("mt-0.5 size-4 shrink-0", a.severity === "breach" ? "text-loss" : "text-amber-500")} />}
             <span><span className="text-muted-foreground">{a.model}:</span> {readable(a.message)}</span>
           </div>
         ))}
-        {sorted.length > shown.length || all ? (
-          <button onClick={() => setAll(!all)} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs">
-            <ChevronDown className={cn("size-3 transition-transform", all && "rotate-180")} />
-            {all ? "Show fewer" : `Show all ${sorted.length} notes`}
+        {notes.length > 0 && (
+          <button onClick={() => setInfo(!info)} className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs">
+            <ChevronDown className={cn("size-3 transition-transform", info && "rotate-180")} />
+            {info ? "Hide notes" : `Show ${notes.length} more note${notes.length > 1 ? "s" : ""}`}
           </button>
-        ) : null}
+        )}
       </CardContent>
     </Card>
   );
@@ -199,8 +250,29 @@ export function Results({ r }: { r: RunResult }) {
     liq: l5 != null ? `Trading carefully, you could sell ${pct(l5, 0)} of everything within a week.` : undefined,
   };
 
+  const byRisk = [...r.positions].sort((a, b) => Math.abs(n(b.pct_of_variance) ?? 0) - Math.abs(n(a.pct_of_variance) ?? 0));
+  const [posShown, posMore] = useShowMore(byRisk, 8);
+  const byLoss = [...r.stress].sort((a, b) => (n(a.pnl) ?? 0) - (n(b.pnl) ?? 0));
+  const [stressShown, stressMore] = useShowMore(byLoss, 8);
+  const topPos = byRisk[0];
+  const topFac = [...factorsShown].sort((a, b) => Math.abs(n(b.pct_of_variance) ?? 0) - Math.abs(n(a.pct_of_variance) ?? 0))[0];
+  const breaches = r.alerts.filter((a) => a.severity === "breach").length;
+  const warns = r.alerts.filter((a) => a.severity === "warning").length;
+  const hv = n(s.historical_var_1d);
+  const d90 = n(s.days_to_liquidate_90);
+  const take = {
+    positions: topPos ? <><span className="font-medium">{String(topPos.ticker)}</span> carries the most risk, {pct(n(topPos.pct_of_variance), 0)} of it.</> : undefined,
+    factors: topFac ? <><span className="font-medium">{factorName(topFac.factor)}</span> is the biggest factor, {pct(n(topFac.pct_of_variance), 0)} of risk.</> : undefined,
+    var: v1 != null ? <>A 1-in-{odds} day loses about <span className="font-medium">{money(v1 * r.nav)}</span>{hv != null ? `, or ${money(hv * r.nav)} on past days` : ""}.</> : undefined,
+    stress: ws != null ? <>Worst case: <span className="font-medium">{scenarioName(s.worst_stress)}</span>, {pct(ws)}.</> : undefined,
+    liquidity: d90 != null ? <>90% of the book is out in <span className="font-medium">{d90 < 1 ? "under a day" : `${num(d90, 1)} days`}</span>.</> : undefined,
+    limits: breaches + warns === 0
+      ? <>Everything is inside its limits.</>
+      : <><span className={cn("font-medium", breaches ? "text-loss" : "text-amber-600 dark:text-amber-400")}>{breaches ? `${breaches} over a limit` : ""}{breaches && warns ? ", " : ""}{warns ? `${warns} close to one` : ""}</span>.</>,
+  };
+
   return (
-    <div className="animate-fade-up space-y-4">
+    <div className="animate-fade-up space-y-8">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Kpi
           label="Annual volatility"
@@ -235,71 +307,60 @@ export function Results({ r }: { r: RunResult }) {
         />
       </div>
 
-      <Alerts alerts={r.alerts} />
+      <SectionNav />
 
-      <Tabs defaultValue="positions">
-        <TabsList className="w-full justify-start sm:w-fit">
-          <TabsTrigger value="positions">Positions</TabsTrigger>
-          <TabsTrigger value="factors">Factors</TabsTrigger>
-          <TabsTrigger value="var">VaR</TabsTrigger>
-          <TabsTrigger value="stress">Stress</TabsTrigger>
-          <TabsTrigger value="liquidity">Liquidity</TabsTrigger>
-        </TabsList>
+      <Section id="positions" intro={SECTION_INTRO.positions} takeaway={take.positions}>
+        <Card className="py-2"><CardContent className="px-2">
+          <DataTable
+            rows={posShown}
+            cols={[
+              { key: "ticker", label: "Ticker", render: (p) => <span className="font-medium">{String(p.ticker)}</span> },
+              { key: "sector", label: "Sector", render: (p) => <span className="text-muted-foreground">{String(p.sector ?? "–")}</span> },
+              { key: "value", label: "Value", align: "right", render: (p) => money(n(p.value)) },
+              { key: "weight", label: <Term tip={TIPS.weight}>Weight</Term>, align: "right", render: (p) => pct(n(p.weight)) },
+              { key: "beta", label: <Term tip={TIPS.positionBeta}>Beta</Term>, align: "right", render: (p) => num(n(p.beta)) },
+              { key: "total_vol", label: <Term tip={TIPS.positionVol}>Vol</Term>, align: "right", render: (p) => pct(n(p.total_vol), 0) },
+              { key: "pct_of_variance", label: <Term tip={TIPS.shareOfRisk}>Share of risk</Term>, render: (p) => (
+                <div className="flex items-center gap-2"><Bar value={n(p.pct_of_variance) ?? 0} max={maxPos} /><span className="w-12 text-right text-xs tabular-nums">{pct(n(p.pct_of_variance), 0)}</span></div>
+              ) },
+            ]}
+          />
+          {posMore}
+        </CardContent></Card>
+      </Section>
 
-        <TabsContent value="positions">
-          <Intro>{TAB_INTRO.positions}</Intro>
-          <Card className="py-2"><CardContent className="px-2">
+      <Section id="factors" intro={SECTION_INTRO.factors} takeaway={take.factors}>
+        <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
+            <Card className="py-2"><CardContent className="px-2">
             <DataTable
-              rows={r.positions}
+              rows={factorsShown}
               cols={[
-                { key: "ticker", label: "Ticker", render: (p) => <span className="font-medium">{String(p.ticker)}</span> },
-                { key: "sector", label: "Sector", render: (p) => <span className="text-muted-foreground">{String(p.sector ?? "–")}</span> },
-                { key: "value", label: "Value", align: "right", render: (p) => money(n(p.value)) },
-                { key: "weight", label: <Term tip={TIPS.weight}>Weight</Term>, align: "right", render: (p) => pct(n(p.weight)) },
-                { key: "beta", label: <Term tip={TIPS.positionBeta}>Beta</Term>, align: "right", render: (p) => num(n(p.beta)) },
-                { key: "total_vol", label: <Term tip={TIPS.positionVol}>Vol</Term>, align: "right", render: (p) => pct(n(p.total_vol), 0) },
-                { key: "pct_of_variance", label: <Term tip={TIPS.shareOfRisk}>Share of risk</Term>, render: (p) => (
-                  <div className="flex items-center gap-2"><Bar value={n(p.pct_of_variance) ?? 0} max={maxPos} /><span className="w-12 text-right text-xs tabular-nums">{pct(n(p.pct_of_variance), 0)}</span></div>
+                { key: "factor", label: "Factor", render: (f) => <span className="font-medium">{factorName(f.factor)}</span> },
+                { key: "exposure", label: <Term tip={TIPS.exposure}>Exposure</Term>, align: "right", render: (f) => num(n(f.exposure)) },
+                { key: "volatility", label: <Term tip={TIPS.factorVol}>Factor vol</Term>, align: "right", render: (f) => pct(n(f.volatility), 0) },
+                { key: "pct_of_variance", label: <Term tip={TIPS.shareOfRisk}>Share of risk</Term>, render: (f) => (
+                  <div className="flex items-center gap-2"><Bar value={n(f.pct_of_variance) ?? 0} max={maxFac} signed /><span className="w-12 text-right text-xs tabular-nums">{pct(n(f.pct_of_variance), 0)}</span></div>
                 ) },
               ]}
             />
           </CardContent></Card>
-        </TabsContent>
+          <Card>
+            <CardHeader><CardTitle className="text-sm"><Term tip={TIPS.groups}>Where the risk comes from</Term></CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              {(r.groups.some((g) => g.group === "specific") ? r.groups : [...r.groups, { group: "specific", pct_of_variance: 1 - (n(s.factor_share) ?? 0) }]).map((g) => (
+                <div key={String(g.group)} className="space-y-1">
+                  <div className="flex justify-between text-sm"><span>{pretty(g.group)}</span><span className="tabular-nums">{pct(n(g.pct_of_variance), 0)}</span></div>
+                  <Bar value={n(g.pct_of_variance) ?? 0} max={1} />
+                </div>
+              ))}
+              <p className="text-muted-foreground text-xs">{r.model.note}</p>
+            </CardContent>
+          </Card>
+        </div>
+      </Section>
 
-        <TabsContent value="factors">
-          <Intro>{TAB_INTRO.factors}</Intro>
-          <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
-            <Card className="py-2"><CardContent className="px-2">
-              <DataTable
-                rows={factorsShown}
-                cols={[
-                  { key: "factor", label: "Factor", render: (f) => <span className="font-medium">{factorName(f.factor)}</span> },
-                  { key: "exposure", label: <Term tip={TIPS.exposure}>Exposure</Term>, align: "right", render: (f) => num(n(f.exposure)) },
-                  { key: "volatility", label: <Term tip={TIPS.factorVol}>Factor vol</Term>, align: "right", render: (f) => pct(n(f.volatility), 0) },
-                  { key: "pct_of_variance", label: <Term tip={TIPS.shareOfRisk}>Share of risk</Term>, render: (f) => (
-                    <div className="flex items-center gap-2"><Bar value={n(f.pct_of_variance) ?? 0} max={maxFac} signed /><span className="w-12 text-right text-xs tabular-nums">{pct(n(f.pct_of_variance), 0)}</span></div>
-                  ) },
-                ]}
-              />
-            </CardContent></Card>
-            <Card>
-              <CardHeader><CardTitle className="text-sm"><Term tip={TIPS.groups}>Where the risk comes from</Term></CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                {[...r.groups, { group: "specific", pct_of_variance: 1 - (n(s.factor_share) ?? 0) }].map((g) => (
-                  <div key={String(g.group)} className="space-y-1">
-                    <div className="flex justify-between text-sm"><span>{pretty(g.group)}</span><span className="tabular-nums">{pct(n(g.pct_of_variance), 0)}</span></div>
-                    <Bar value={n(g.pct_of_variance) ?? 0} max={1} />
-                  </div>
-                ))}
-                <p className="text-muted-foreground text-xs">{r.model.note}</p>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="var">
-          <Intro>{TAB_INTRO.var}</Intro>
-          <div className="grid gap-4 md:grid-cols-2">
+      <Section id="var" intro={SECTION_INTRO.var} takeaway={take.var}>
+        <div className="grid gap-4 md:grid-cols-2">
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm"><Term tip={TIPS.var}>Value at risk</Term></CardTitle>
@@ -331,18 +392,17 @@ export function Results({ r }: { r: RunResult }) {
             <Card className="md:col-span-2">
               <CardHeader>
                 <CardTitle className="text-sm"><Term tip={TIPS.backtest}>Today&apos;s portfolio over the past year</Term></CardTitle>
-                <CardDescription>Cumulative return if you had held these weights</CardDescription>
+                <CardDescription>Cumulative return if you had held these weights. Hover, or drag on a phone, to see any day.</CardDescription>
               </CardHeader>
-              <CardContent><Spark data={r.charts.cumulative} /></CardContent>
+              <CardContent><ReturnChart data={r.charts.cumulative} nav={r.nav} /></CardContent>
             </Card>
           </div>
-        </TabsContent>
+      </Section>
 
-        <TabsContent value="stress">
-          <Intro>{TAB_INTRO.stress}</Intro>
-          <Card className="py-2"><CardContent className="px-2">
+      <Section id="stress" intro={SECTION_INTRO.stress} takeaway={take.stress}>
+        <Card className="py-2"><CardContent className="px-2">
             <DataTable
-              rows={r.stress}
+              rows={stressShown}
               cols={[
                 { key: "scenario", label: "Scenario", render: (x) => (
                   <div className="max-w-xs">
@@ -359,12 +419,12 @@ export function Results({ r }: { r: RunResult }) {
                 { key: "worst_position", label: <Term tip={TIPS.hitHardest}>Hit hardest</Term>, render: (x) => String(x.worst_position ?? "–") },
               ]}
             />
+            {stressMore}
           </CardContent></Card>
-        </TabsContent>
+      </Section>
 
-        <TabsContent value="liquidity">
-          <Intro>{TAB_INTRO.liquidity}</Intro>
-          <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
+      <Section id="liquidity" intro={SECTION_INTRO.liquidity} takeaway={take.liquidity}>
+        <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
             <Card>
               <CardHeader><CardTitle className="text-sm"><Term tip={`${TIPS.liquidity} The bars show what share of gross falls in each time band.`}>Time to exit at 20% of daily volume</Term></CardTitle></CardHeader>
               <CardContent className="space-y-3">
@@ -389,8 +449,11 @@ export function Results({ r }: { r: RunResult }) {
               />
             </CardContent></Card>
           </div>
-        </TabsContent>
-      </Tabs>
+      </Section>
+
+      <Section id="limits" intro={SECTION_INTRO.limits} takeaway={take.limits}>
+        <Alerts alerts={r.alerts} />
+      </Section>
 
       {r.warnings.length > 0 && (
         <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-xs">{r.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
