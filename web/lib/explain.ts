@@ -1,4 +1,5 @@
 // Plain-language explanations shown next to results, written for someone with no finance background.
+import { pctText, withDefaults, type LimitValues } from "./limits";
 
 export const TIPS = {
   nav: "NAV (net asset value) is the portfolio size that every percentage is measured against. If you didn't enter one, it's the total of your long positions.",
@@ -9,11 +10,9 @@ export const TIPS = {
   cvar: "CVaR (also called expected shortfall) is the average loss on those worst 1-in-100 days. It is always bigger than VaR.",
   method: "Parametric figures come from the model's formula for how stocks move together. Historical figures replay the real daily moves of recent years on today's holdings, weighting recent days more. A big gap means the past had more extreme days than the formula expects.",
   horizon: "The 10-day column stretches the same idea over two trading weeks.",
-  limit: "The 2% limit is a default house rule built into the models, not a law. Over 100% means the portfolio carries more day-to-day risk than that rule allows.",
   stress: "A stress test asks what the portfolio would lose if a past crisis, or a made-up shock, happened tomorrow. These are rough estimates, not predictions.",
   stressKind: "Historical scenarios replay a real event. Hypothetical ones are 'what if' shocks, like the market falling 20%. 'Approx.' means the shock sizes are rough until they are measured from data.",
   hitHardest: "The holding that would lose the most money in that scenario.",
-  liquidity: "Liquidity is how quickly you could sell without pushing the price down. The models assume you sell at most 20% of a stock's normal daily trading volume each day.",
   gross: "Gross is the total size of every position, with shorts counted as positive. It's the amount you would need to trade to close everything.",
   weight: "The position's size as a share of NAV. A negative weight is a short: a bet that the price falls.",
   positionBeta: "How much this stock tends to move when the S&P 500 moves 1%.",
@@ -23,9 +22,8 @@ export const TIPS = {
   factorVol: "How much the factor itself swings in a typical year.",
   groups: "Market is the pull of the whole stock market. Style covers size, value, momentum and quality. Industry is sector bets. Specific is company news that no factor explains.",
   pctAdv: "The position's size compared with how much of that stock trades on a normal day.",
-  daysToExit: "How many trading days it takes to sell the whole position at 20% of normal daily volume.",
   exitCost: "The estimated cost of selling the whole position, from the gap between buy and sell prices and from pushing the price as you sell, as a share of its value.",
-  alerts: "These notes flag where the portfolio breaks or nears the limits built into the models. Red means over a limit and amber means close to one. The limits are sensible defaults, not rules you must follow.",
+  alerts: "These notes flag where the portfolio breaks or nears its limits. Red means over a limit and amber means close to one. The limits start at the models' defaults, and you can change them under Limit settings.",
   histogram: "Each bar counts how many past days the portfolio would have gained or lost that much. Red bars are days worse than VaR.",
   backtest: "This replays today's holdings over the past year. It is not your actual past return, because you may not have held these positions. The left axis is the total gain or loss since the start, in percent, and the bottom axis shows the months. Point at any day to see its date, the total change since the start and that day's change. Dollar figures assume today's portfolio value was invested at the start.",
 } as const;
@@ -35,6 +33,20 @@ export const SECTION_INTRO = {
   factors: "The broad forces behind the portfolio's swings. A large factor share means your stocks tend to rise and fall together.",
   var: "How much you could lose on a bad day. The 1-day 99% parametric figure is the main yardstick.",
   stress: "What the portfolio might lose if a past crisis or a made-up shock hit tomorrow.",
-  liquidity: "How fast you could sell everything without moving prices, trading at most a fifth of each stock's normal daily volume.",
-  limits: "Where the portfolio breaks or nears the limits built into the models. Red means over a limit and amber means close to one. The limits are sensible defaults, not rules you must follow.",
+  limits: "Where the portfolio breaks or nears its limits. Red means over a limit and amber means close to one. The limits start at the models' defaults, and you can change them under Limit settings.",
 } as const;
+
+/** Explanations that quote the limits a run used. */
+export function limitTips(l?: LimitValues | null) {
+  const x = withDefaults(l);
+  const v = pctText(Number(x.var_limit));
+  const p = pctText(Number(x.liq_participation));
+  return {
+    limit: `The ${v} limit is a house rule, not a law. The models start at 2%, and you can change it under Limit settings. Over 100% means the portfolio carries more day-to-day risk than that rule allows.`,
+    liquidity: `Liquidity is how quickly you could sell without pushing the price down. The models assume you sell at most ${p} of a stock's normal daily trading volume each day.`,
+    daysToExit: `How many trading days it takes to sell the whole position at ${p} of normal daily volume.`,
+    liquidityIntro: `How fast you could sell everything without moving prices, trading at most ${p} of each stock's normal daily volume.`,
+    participation: p,
+    varLimit: v,
+  };
+}

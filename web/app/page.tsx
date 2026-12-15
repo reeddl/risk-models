@@ -9,6 +9,7 @@ import { Results } from "@/components/results";
 import { RunSequence } from "@/components/run-sequence";
 import type { Holding } from "@/components/run-surface";
 import { runModels, toPayload } from "@/lib/api";
+import { loadLimitOverrides, saveLimitOverrides, type LimitValues } from "@/lib/limits";
 import type { Position, RunResult } from "@/lib/types";
 import { TICKERS } from "@/lib/tickers";
 import { cn, money } from "@/lib/utils";
@@ -42,6 +43,15 @@ export default function Page() {
   const [result, setResult] = React.useState<RunResult | null>(null);
   const [error, setError] = React.useState("");
   const resultsRef = React.useRef<HTMLDivElement>(null);
+  // Optional limit settings (only those changed from the defaults), kept in this browser.
+  const [limits, setLimitsState] = React.useState<LimitValues>({});
+  const [applying, setApplying] = React.useState(false);
+  const [applyError, setApplyError] = React.useState("");
+  React.useEffect(() => setLimitsState(loadLimitOverrides()), []);
+  const setLimits = React.useCallback((v: LimitValues) => {
+    setLimitsState(v);
+    saveLimitOverrides(v);
+  }, []);
 
   const ready = toPayload(positions).length > 0;
   const started = phase !== "idle";
@@ -54,13 +64,28 @@ export default function Page() {
     setSequence(holdingsOf(positions));
     try {
       const navNum = Number(nav.replace(/[,$\s]/g, ""));
-      const r = await runModels(positions, nav && navNum > 0 ? navNum : null, demo, name || undefined);
+      const r = await runModels(positions, nav && navNum > 0 ? navNum : null, demo, name || undefined, limits);
       setResult(r);
       setPhase("done");
     } catch (e) {
       setSequence(null);
       setError((e as Error).message);
       setPhase("error");
+    }
+  };
+
+  // Re-run with new limit settings: results swap in place, without the full-screen sequence.
+  const applyLimits = async () => {
+    if (!result) return;
+    setApplying(true);
+    setApplyError("");
+    try {
+      const navNum = Number(nav.replace(/[,$\s]/g, ""));
+      setResult(await runModels(positions, nav && navNum > 0 ? navNum : null, result.demo, name || undefined, limits));
+    } catch (e) {
+      setApplyError((e as Error).message);
+    } finally {
+      setApplying(false);
     }
   };
 
@@ -148,7 +173,10 @@ export default function Page() {
               Prices to {result.as_of}. {result.model.note}
             </p>
           )}
-          <Results r={result} />
+          <Results
+            r={result}
+            settings={{ value: limits, onChange: setLimits, onApply: applyLimits, applying, error: applyError }}
+          />
         </div>
       )}
 

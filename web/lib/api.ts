@@ -1,4 +1,5 @@
 import type { Position, RunResult } from "./types";
+import { changedOnly, type LimitValues } from "./limits";
 
 const CID_KEY = "riskmodels.client_id";
 
@@ -26,11 +27,16 @@ export function toPayload(positions: Position[]) {
     }));
 }
 
-export async function runModels(positions: Position[], nav: number | null, demo: boolean, name?: string): Promise<RunResult> {
+/** Runs the models. ``limits`` holds only settings changed from the defaults; none are sent when nothing changed. */
+export async function runModels(positions: Position[], nav: number | null, demo: boolean, name?: string, limits?: LimitValues): Promise<RunResult> {
+  const changed = changedOnly(limits ?? {});
   const res = await fetch("/api/run", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ positions: toPayload(positions), nav, demo, client_id: clientId(), name }),
+    body: JSON.stringify({
+      positions: toPayload(positions), nav, demo, client_id: clientId(), name,
+      ...(Object.keys(changed).length ? { limits: changed } : {}),
+    }),
   });
   const data = await res.json().catch(() => ({ error: `Server error (${res.status})` }));
   if (!res.ok) throw new Error(data.error || `Server error (${res.status})`);

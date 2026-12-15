@@ -1,4 +1,4 @@
-"""POST /api/run  {positions: [{ticker, shares|value, sector?}], nav?, demo?, client_id?, name?}"""
+"""POST /api/run  {positions: [{ticker, shares|value, sector?}], nav?, demo?, client_id?, name?, limits?}"""
 import os
 import sys
 import traceback
@@ -15,7 +15,8 @@ class handler(BaseHTTPRequestHandler):
             body = read_json(self)
             nav = body.get("nav")
             out = engine.run(body.get("positions") or [], nav=float(nav) if nav else None,
-                             demo=bool(body.get("demo")), fetch=market.histories)
+                             demo=bool(body.get("demo")), fetch=market.histories,
+                             limits=body.get("limits") if isinstance(body.get("limits"), dict) else None)
         except (engine.InputError, ValueError) as e:
             return send(self, 400, {"error": str(e)})
         except Exception as e:  # noqa: BLE001

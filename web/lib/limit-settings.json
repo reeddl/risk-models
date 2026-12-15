@@ -1,0 +1,37 @@
+{
+  "groups": [
+    {
+      "id": "var",
+      "label": "Value at risk",
+      "fields": [
+        { "key": "var_limit", "label": "VaR limit", "unit": "pct", "default": 0.02, "min": 0.0025, "max": 0.1, "step": 0.0025, "help": "The largest 1-day loss you accept at the confidence level below, as a share of NAV. Above it is a breach." },
+        { "key": "var_confidence", "label": "Confidence", "unit": "choice", "default": 0.99, "choices": [0.95, 0.975, 0.99, 0.995], "help": "How rare a bad day VaR describes. 99% means a 1-in-100 day; 95% a 1-in-20 day, which gives a smaller number." },
+        { "key": "var_basis", "label": "VaR held to the limit", "unit": "choice", "default": "parametric", "choices": ["parametric", "historical", "max"], "help": "Which VaR is compared with the limit: the formula (parametric), the replay of past days (historical), or whichever is larger." },
+        { "key": "var_watch", "label": "Watch at", "unit": "pct", "default": 0.7, "min": 0.3, "max": 0.99, "step": 0.01, "help": "Share of the VaR limit used before an early 'watch' note appears." },
+        { "key": "var_alert", "label": "Alert at", "unit": "pct", "default": 0.8, "min": 0.3, "max": 0.99, "step": 0.01, "help": "Share of the VaR limit used before a stronger 'alert' note appears. Must be above the watch level." },
+        { "key": "var_method_gap", "label": "Method gap warning", "unit": "pct", "default": 0.25, "min": 0.05, "max": 1.0, "step": 0.05, "help": "Warn when the historical and parametric VaR differ by more than this share. A big gap means past days were more extreme than the formula expects." }
+      ]
+    },
+    {
+      "id": "stress",
+      "label": "Stress tests",
+      "fields": [
+        { "key": "stress_max_loss", "label": "Stress loss limit", "unit": "pct", "default": 0.1, "min": 0.01, "max": 0.5, "step": 0.005, "help": "The largest loss you accept in any one stress scenario, as a share of NAV. It includes the extra stock-specific loss the model adds." },
+        { "key": "stress_watch", "label": "Watch at", "unit": "pct", "default": 0.7, "min": 0.3, "max": 0.99, "step": 0.01, "help": "Share of the stress limit a scenario's loss reaches before a 'watch' note appears." },
+        { "key": "stress_alert", "label": "Alert at", "unit": "pct", "default": 0.8, "min": 0.3, "max": 0.99, "step": 0.01, "help": "Share of the stress limit before an 'alert' note appears. Must be above the watch level." }
+      ]
+    },
+    {
+      "id": "liquidity",
+      "label": "Liquidity",
+      "fields": [
+        { "key": "liq_participation", "label": "Share of daily volume traded", "unit": "pct", "default": 0.2, "min": 0.01, "max": 0.5, "step": 0.01, "help": "How much of a stock's normal daily trading you would sell each day. Lower is gentler on prices but slower, so every exit time gets longer." },
+        { "key": "liq_horizon_days", "label": "Exit window", "unit": "choice", "default": 5, "choices": [1, 5, 10, 20], "help": "The number of trading days the minimum below is measured over." },
+        { "key": "liq_min_share", "label": "Minimum sold in the window", "unit": "pct", "default": 0.8, "min": 0.1, "max": 1.0, "step": 0.05, "help": "The share of gross you must be able to sell within the exit window." },
+        { "key": "liq_max_position_adv", "label": "Largest position vs daily volume", "unit": "x", "default": 1.0, "min": 0.1, "max": 5.0, "step": 0.1, "help": "The biggest a position can be compared with one day of its normal trading. 1.0x means one full day's volume." },
+        { "key": "liq_max_slow_share", "label": "Most in the slowest band", "unit": "pct", "default": 0.1, "min": 0.01, "max": 0.5, "step": 0.01, "help": "The largest share of gross allowed in positions that take over 10 days to sell." },
+        { "key": "liq_watch", "label": "Watch at", "unit": "pct", "default": 0.8, "min": 0.3, "max": 0.99, "step": 0.01, "help": "How close to a liquidity limit the book gets before a 'watch' note appears." }
+      ]
+    }
+  ]
+}

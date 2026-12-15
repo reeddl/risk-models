@@ -28,4 +28,5 @@ export type RunResult = {
   };
   warnings: string[];
   saved_run?: boolean;
+  limits?: Record<string, number | string>;  // the limit settings this run used
 };

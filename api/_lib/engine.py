@@ -15,12 +15,13 @@ import math
 import numpy as np
 import pandas as pd
 
+from . import limits as limit_settings
 from . import paths  # noqa: F401
 from riskmodels.core.covariance import ewma_weights, nearest_psd
 from riskmodels.factor_model.risk import RiskModel
 from riskmodels.liquidity import LiquidityModel
 from riskmodels.stress import StressTester
-from riskmodels.var import VaRConfig, check_var_limits, parametric_var, scenario_weighting, tail_estimate
+from riskmodels.var import check_var_limits, parametric_var, scenario_weighting, tail_estimate
 from riskmodels.var.limits import limit_var
 
 TRADING_DAYS = 252
@@ -221,8 +222,15 @@ def parse_positions(positions: list[dict]) -> tuple[dict, dict]:
     return book, hints
 
 
-def run(positions: list[dict], nav: float | None = None, demo: bool = False, fetch=None) -> dict:
+def run(positions: list[dict], nav: float | None = None, demo: bool = False, fetch=None,
+        limits: dict | None = None) -> dict:
+    """``limits`` overrides the models' default limits and thresholds (see ``limits.SPEC``)."""
     book, hints = parse_positions(positions)
+    try:
+        lim = limit_settings.resolve(limits)
+    except limit_settings.LimitError as e:
+        raise InputError(f"Limit settings: {e}") from None
+    vc, lc, sc = limit_settings.configs(lim)
     tickers = list(book)
     if demo:
         frames, errors = synthetic_frames(tickers, hints), {}
@@ -249,7 +257,6 @@ def run(positions: list[dict], nav: float | None = None, demo: bool = False, fet
     decomp = rm.portfolio_risk(w)
 
     # VaR / CVaR: the repo's parametric VaR on this risk model, and EWMA historical simulation
-    vc = VaRConfig()
     par = parametric_var(rm, w, vc)
     R = rets[tickers].iloc[-vc.history_days:]
     R = R.apply(lambda col: col.fillna(F["market"].reindex(R.index).fillna(0) * rm.exposures.loc[col.name, "market"]))
@@ -269,10 +276,10 @@ def run(positions: list[dict], nav: float | None = None, demo: bool = False, fet
 
     # liquidity
     adv = dvol[tickers].iloc[-20:].median()
-    liq = LiquidityModel().run(w, adv=adv, nav=nav, risk_model=rm, sector=sector)
+    liq = LiquidityModel(lc).run(w, adv=adv, nav=nav, risk_model=rm, sector=sector)
 
     # stress
-    st = StressTester().run(w, rm, nav=nav, sector=sector)
+    st = StressTester(sc).run(w, rm, nav=nav, sector=sector)
 
     pnl_hist = (raw_pnl * scale).iloc[-TRADING_DAYS:]
     cum = (1 + raw_pnl.iloc[-TRADING_DAYS:]).cumprod() - 1
@@ -321,6 +328,10 @@ def run(positions: list[dict], nav: float | None = None, demo: bool = False, fet
             "worst_stress_pnl": _f(stress_rows["pnl"].min()) if len(stress_rows) else None,
             "days_to_liquidate_90": _f(liq.summary["days_to_exit_90pct"]),
             "liquidatable_5d": _f(liq.summary.get("liquidatable_5d_gross")),
+            "liquidatable_horizon": _f(liq.summary.get(f"liquidatable_{lim['liq_horizon_days']:g}d_gross")),
+            "worst_stress_loss": _f(-stress_rows["pnl"].min()) if len(stress_rows) else None,
+            "stress_utilization": (_f(-stress_rows["pnl"].min() / lim["stress_max_loss"])
+                                   if len(stress_rows) else None),
         },
         "positions": _records(pos[["sector", "value", "weight", "price", "beta", "total_vol", "contribution",
                                    "pct_of_variance", "r2"]], "ticker"),
@@ -331,6 +342,7 @@ def run(positions: list[dict], nav: float | None = None, demo: bool = False, fet
                                              "exit_cost"]], "ticker"),
         "liquidity_buckets": _records(liq.buckets, "bucket"),
         "alerts": alerts,
+        "limits": lim,
         "charts": {
             "cumulative": [{"date": str(d.date()), "value": _f(v)} for d, v in cum.items()],
             "pnl_hist": {"counts": counts.tolist(), "edges": [_f(e) for e in edges],
