@@ -9,7 +9,9 @@ import type { Row, RunResult } from "@/lib/types";
 import { cn, money, num, pct } from "@/lib/utils";
 import { InfoTip, Term } from "@/components/info-tip";
 import { ReturnChart } from "@/components/return-chart";
-import { SECTION_INTRO, TIPS } from "@/lib/explain";
+import { SECTION_INTRO, TIPS, limitTips } from "@/lib/explain";
+import { LimitSettings } from "@/components/limit-settings";
+import { withDefaults, type LimitValues } from "@/lib/limits";
 
 const n = (v: unknown) => (typeof v === "number" && isFinite(v) ? v : null);
 const pretty = (s: unknown) =>
@@ -205,7 +207,7 @@ function DataTable({ cols, rows }: { cols: { key: string; label: React.ReactNode
 
 function Alerts({ alerts }: { alerts: RunResult["alerts"] }) {
   const [info, setInfo] = React.useState(false);
-  const order = { breach: 0, warning: 1, info: 2 } as Record<string, number>;
+  const order = { breach: 0, alert: 1, watch: 2, warning: 3, info: 4 } as Record<string, number>;
   const sorted = [...alerts].sort((a, b) => (order[a.severity] ?? 3) - (order[b.severity] ?? 3));
   const important = sorted.filter((a) => a.severity !== "info");
   const notes = sorted.filter((a) => a.severity === "info");
@@ -231,23 +233,44 @@ function Alerts({ alerts }: { alerts: RunResult["alerts"] }) {
   );
 }
 
-export function Results({ r }: { r: RunResult }) {
+export type SettingsProps = {
+  value: LimitValues;
+  onChange: (v: LimitValues) => void;
+  onApply: () => void;
+  applying: boolean;
+  error?: string;
+};
+
+/** Where a liquidity share sits against its minimum: "loss" below it, "warn" past the watch level. */
+function liquidityTone(share: number | null, need: number, watch: number): "loss" | "warn" | undefined {
+  if (share == null) return undefined;
+  if (share < need - 1e-9) return "loss";
+  const util = need < 1 ? (1 - share) / (1 - need) : share < 1 ? Infinity : 0;
+  return util >= watch ? "warn" : undefined;
+}
+
+export function Results({ r, settings }: { r: RunResult; settings?: SettingsProps }) {
   const s = r.summary;
+  const lim = withDefaults(r.limits);
+  const lt = limitTips(r.limits);
+  const horizon = Number(lim.liq_horizon_days);
   const varUse = n(s.var_utilization);
+  const stressUse = n(s.stress_utilization);
   const maxPos = Math.max(...r.positions.map((p) => Math.abs(n(p.pct_of_variance) ?? 0)), 1e-9);
   const factorsShown = r.factors.filter((f) => Math.abs(n(f.exposure) ?? 0) > 0.005 || Math.abs(n(f.pct_of_variance) ?? 0) > 0.005);
   const maxFac = Math.max(...factorsShown.map((f) => Math.abs(n(f.pct_of_variance) ?? 0)), 1e-9);
   const maxStress = Math.max(...r.stress.map((x) => Math.abs(n(x.pnl) ?? 0)), 1e-9);
-  const vol = n(s.vol_annual), v1 = n(s.parametric_var_1d), ws = n(s.worst_stress_pnl), l5 = n(s.liquidatable_5d);
+  const vol = n(s.vol_annual), v1 = n(s.parametric_var_1d), ws = n(s.worst_stress_pnl), lh = n(s.liquidatable_horizon) ?? n(s.liquidatable_5d);
+  const within = horizon === 1 ? "a day" : horizon === 5 ? "a week" : horizon === 10 ? "two weeks" : `${horizon} trading days`;
   const conf = n(s.confidence) ?? 0.99;
   const odds = Math.round(1 / Math.max(1 - conf, 1e-6));
   const read = {
     vol: vol != null ? `In a typical year, expect the portfolio to end within about ${money(vol * r.nav)} up or down.` : undefined,
     var: v1 != null
-      ? `On ${odds - 1} days out of ${odds}, a one-day loss should be smaller than ${money(v1 * r.nav)}.${varUse != null && varUse >= 1 ? " That's more risk than the default 2% limit." : ""}`
+      ? `On ${odds - 1} days out of ${odds}, a one-day loss should be smaller than ${money(v1 * r.nav)}.${varUse != null && varUse >= 1 ? " That's more risk than your ${lt.varLimit} limit allows." : ""}`
       : undefined,
     stress: ws != null ? `If ${scenarioName(s.worst_stress)} happened again, the portfolio could lose about ${money(Math.abs(ws) * r.nav)}. A rough estimate.` : undefined,
-    liq: l5 != null ? `Trading carefully, you could sell ${pct(l5, 0)} of everything within a week.` : undefined,
+    liq: lh != null ? `Trading carefully, you could sell ${pct(lh, 0)} of everything within ${within}.` : undefined,
   };
 
   const byRisk = [...r.positions].sort((a, b) => Math.abs(n(b.pct_of_variance) ?? 0) - Math.abs(n(a.pct_of_variance) ?? 0));
@@ -257,7 +280,9 @@ export function Results({ r }: { r: RunResult }) {
   const topPos = byRisk[0];
   const topFac = [...factorsShown].sort((a, b) => Math.abs(n(b.pct_of_variance) ?? 0) - Math.abs(n(a.pct_of_variance) ?? 0))[0];
   const breaches = r.alerts.filter((a) => a.severity === "breach").length;
+  const near = r.alerts.filter((a) => a.severity === "alert" || a.severity === "watch").length;
   const warns = r.alerts.filter((a) => a.severity === "warning").length;
+  const flagged = [breaches ? `${breaches} over a limit` : "", near ? `${near} close to one` : "", warns ? `${warns} warning${warns > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ");
   const hv = n(s.historical_var_1d);
   const d90 = n(s.days_to_liquidate_90);
   const take = {
@@ -266,9 +291,9 @@ export function Results({ r }: { r: RunResult }) {
     var: v1 != null ? <>A 1-in-{odds} day loses about <span className="font-medium">{money(v1 * r.nav)}</span>{hv != null ? `, or ${money(hv * r.nav)} on past days` : ""}.</> : undefined,
     stress: ws != null ? <>Worst case: <span className="font-medium">{scenarioName(s.worst_stress)}</span>, {pct(ws)}.</> : undefined,
     liquidity: d90 != null ? <>90% of the book is out in <span className="font-medium">{d90 < 1 ? "under a day" : `${num(d90, 1)} days`}</span>.</> : undefined,
-    limits: breaches + warns === 0
+    limits: !flagged
       ? <>Everything is inside its limits.</>
-      : <><span className={cn("font-medium", breaches ? "text-loss" : "text-amber-600 dark:text-amber-400")}>{breaches ? `${breaches} over a limit` : ""}{breaches && warns ? ", " : ""}{warns ? `${warns} close to one` : ""}</span>.</>,
+      : <><span className={cn("font-medium", breaches ? "text-loss" : "text-amber-600 dark:text-amber-400")}>{flagged.charAt(0).toUpperCase() + flagged.slice(1)}</span>.</>,
   };
 
   return (
@@ -284,25 +309,25 @@ export function Results({ r }: { r: RunResult }) {
         <Kpi
           label={`1-day ${pct(n(s.confidence), 0)} VaR`}
           value={pct(n(s.parametric_var_1d), 2)}
-          sub={varUse != null ? `${pct(varUse, 0)} of the 2% limit` : `${money((n(s.parametric_var_1d) ?? 0) * r.nav)}`}
-          tone={varUse != null && varUse >= 1 ? "loss" : varUse != null && varUse >= 0.7 ? "warn" : undefined}
-          tip={`${TIPS.var} ${TIPS.limit}`}
+          sub={varUse != null ? `${pct(varUse, 0)} of the ${lt.varLimit} limit` : `${money((n(s.parametric_var_1d) ?? 0) * r.nav)}`}
+          tone={varUse != null && varUse >= 1 ? "loss" : varUse != null && varUse >= Number(lim.var_watch) ? "warn" : undefined}
+          tip={`${TIPS.var} ${lt.limit}`}
           read={read.var}
         />
         <Kpi
           label="Worst stress"
           value={pct(n(s.worst_stress_pnl))}
-          sub={scenarioName(s.worst_stress)}
-          tone={(n(s.worst_stress_pnl) ?? 0) < -0.2 ? "loss" : undefined}
+          sub={stressUse != null ? `${scenarioName(s.worst_stress)} · ${pct(stressUse, 0)} of the ${pct(Number(lim.stress_max_loss), 0)} limit` : scenarioName(s.worst_stress)}
+          tone={stressUse != null && stressUse >= 1 ? "loss" : stressUse != null && stressUse >= Number(lim.stress_watch) ? "warn" : undefined}
           tip={TIPS.stress}
           read={read.stress}
         />
         <Kpi
-          label="Out in 5 days"
-          value={pct(n(s.liquidatable_5d), 0)}
+          label={`Out in ${horizon} day${horizon === 1 ? "" : "s"}`}
+          value={pct(lh, 0)}
           sub={`of gross · ${num(n(s.days_to_liquidate_90), 1)} days for 90%`}
-          tone={(n(s.liquidatable_5d) ?? 1) < 0.8 ? "warn" : undefined}
-          tip={`${TIPS.liquidity} ${TIPS.gross}`}
+          tone={liquidityTone(lh, Number(lim.liq_min_share), Number(lim.liq_watch))}
+          tip={`${lt.liquidity} ${TIPS.gross}`}
           read={read.liq}
         />
       </div>
@@ -423,10 +448,10 @@ export function Results({ r }: { r: RunResult }) {
           </CardContent></Card>
       </Section>
 
-      <Section id="liquidity" intro={SECTION_INTRO.liquidity} takeaway={take.liquidity}>
+      <Section id="liquidity" intro={lt.liquidityIntro} takeaway={take.liquidity}>
         <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
             <Card>
-              <CardHeader><CardTitle className="text-sm"><Term tip={`${TIPS.liquidity} The bars show what share of gross falls in each time band.`}>Time to exit at 20% of daily volume</Term></CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-sm"><Term tip={`${lt.liquidity} The bars show what share of gross falls in each time band.`}>{`Time to exit at ${lt.participation} of daily volume`}</Term></CardTitle></CardHeader>
               <CardContent className="space-y-3">
                 {r.liquidity_buckets.filter((b) => b.bucket !== "total").map((b) => (
                   <div key={String(b.bucket)} className="space-y-1">
@@ -443,7 +468,7 @@ export function Results({ r }: { r: RunResult }) {
                   { key: "ticker", label: "Ticker", render: (x) => <span className="font-medium">{String(x.ticker)}</span> },
                   { key: "value", label: "Value", align: "right", render: (x) => money(n(x.value)) },
                   { key: "pct_adv", label: <Term tip={TIPS.pctAdv}>% of daily volume</Term>, align: "right", render: (x) => pct(n(x.pct_adv), 2) },
-                  { key: "days_to_liquidate", label: <Term tip={TIPS.daysToExit}>Days to exit</Term>, align: "right", render: (x) => num(n(x.days_to_liquidate), 2) },
+                  { key: "days_to_liquidate", label: <Term tip={lt.daysToExit}>Days to exit</Term>, align: "right", render: (x) => num(n(x.days_to_liquidate), 2) },
                   { key: "exit_cost", label: <Term tip={TIPS.exitCost}>Exit cost</Term>, align: "right", render: (x) => pct(n(x.exit_cost), 2) },
                 ]}
               />
@@ -452,7 +477,19 @@ export function Results({ r }: { r: RunResult }) {
       </Section>
 
       <Section id="limits" intro={SECTION_INTRO.limits} takeaway={take.limits}>
-        <Alerts alerts={r.alerts} />
+        <div className="space-y-3">
+          <Alerts alerts={r.alerts} />
+          {settings && (
+            <LimitSettings
+              value={settings.value}
+              applied={lim}
+              onChange={settings.onChange}
+              onApply={settings.onApply}
+              applying={settings.applying}
+            />
+          )}
+          {settings?.error && <p className="text-loss text-sm">The re-run didn&apos;t finish: {settings.error}</p>}
+        </div>
       </Section>
 
       {r.warnings.length > 0 && (
